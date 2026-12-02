@@ -55,20 +55,32 @@ describe('rendering NextFlagsProvider on the server', () => {
     expect(html).toContain('<p id="out">false|loading</p>');
   });
 
-  it('ignores a bootstrapped value of a different type than the hook asks for', () => {
+  it('reads a bootstrapped flag of another type than the default as the server does', () => {
     const html = renderToString(
       <NextFlagsProvider environmentToken={CLIENT_KEY} bootstrapPayload={payload}>
         <FlagOutput flagKey="new-checkout" fallback="off" id="a" />
-        <FlagOutput flagKey="theme" fallback={['x']} id="b" />
-        <FlagOutput flagKey="limit" fallback={{ n: 1 }} id="c" />
-        <FlagOutput flagKey="absent" fallback={true} id="d" />
+        <FlagOutput flagKey="limit" fallback={true} id="b" />
+        <FlagOutput flagKey="variant" fallback={7} id="c" />
+        <FlagOutput flagKey="limit" fallback={{ n: 1 }} id="d" />
       </NextFlagsProvider>
     );
 
-    expect(html).toContain('<p id="a">off|loading</p>');
-    expect(html).toContain('<p id="b">[&quot;x&quot;]|loading</p>');
-    expect(html).toContain('<p id="c">{&quot;n&quot;:1}|loading</p>');
-    expect(html).toContain('<p id="d">true|loading</p>');
+    expect(html).toContain('<p id="a">|ready</p>');
+    expect(html).toContain('<p id="b">false|ready</p>');
+    expect(html).toContain('<p id="c">0|ready</p>');
+    expect(html).toContain('<p id="d">{}|ready</p>');
+  });
+
+  it('leaves out a JSON value of another shape, and a flag that was not bootstrapped', () => {
+    const html = renderToString(
+      <NextFlagsProvider environmentToken={CLIENT_KEY} bootstrapPayload={payload}>
+        <FlagOutput flagKey="theme" fallback={['x']} id="a" />
+        <FlagOutput flagKey="absent" fallback={true} id="b" />
+      </NextFlagsProvider>
+    );
+
+    expect(html).toContain('<p id="a">[&quot;x&quot;]|loading</p>');
+    expect(html).toContain('<p id="b">true|loading</p>');
   });
 
   it('makes no requests while rendering', () => {

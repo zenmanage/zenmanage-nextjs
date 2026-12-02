@@ -153,6 +153,39 @@ describe('server helpers', () => {
       );
     });
 
+    it('reads a boolean fallback as false from a flag of any other type', async () => {
+      installFakeApi([
+        flag('zero', 0),
+        flag('one', 1),
+        flag('word', 'true'),
+        flag('blank', ''),
+        flag('theme', { color: 'teal' }),
+      ]);
+
+      // Both fallbacks: a mistyped flag is off even when the fallback is `true`.
+      for (const key of ['zero', 'one', 'word', 'blank', 'theme']) {
+        await expect(getFlagValue({ ...base, key }, true)).resolves.toBe(false);
+        await expect(getFlagValue({ ...base, key }, false)).resolves.toBe(false);
+      }
+    });
+
+    it('returns the value of a boolean flag whatever the fallback', async () => {
+      installFakeApi([flag('on', true), flag('off', false)]);
+
+      await expect(getFlagValue({ ...base, key: 'on' }, false)).resolves.toBe(true);
+      await expect(getFlagValue({ ...base, key: 'off' }, true)).resolves.toBe(false);
+    });
+
+    it('does not convert a flag to the type of the fallback', async () => {
+      installFakeApi([flag('on', true), flag('limit', 42), flag('digits', '42')]);
+
+      await expect(getFlagValue({ ...base, key: 'on' }, 'control')).resolves.toBe('');
+      await expect(getFlagValue({ ...base, key: 'limit' }, 'control')).resolves.toBe('');
+      await expect(getFlagValue({ ...base, key: 'on' }, 7)).resolves.toBe(0);
+      await expect(getFlagValue({ ...base, key: 'digits' }, 7)).resolves.toBe(0);
+      await expect(getFlagValue({ ...base, key: 'on' }, { color: 'plain' })).resolves.toEqual({});
+    });
+
     it('does not let the fallback change a flag that exists', async () => {
       installFakeApi([flag('on', true)]);
 

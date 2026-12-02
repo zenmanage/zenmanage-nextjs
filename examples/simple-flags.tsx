@@ -8,5 +8,5 @@ export default async function SimpleFlagsExample(): Promise<ReactElement> {
     defaultValue: false,
   });
 
-  return <div>{feature.asBool() ? 'New dashboard enabled' : 'Legacy dashboard'}</div>;
+  return <div>{feature.isEnabled() ? 'New dashboard enabled' : 'Legacy dashboard'}</div>;
 }

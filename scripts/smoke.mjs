@@ -78,6 +78,7 @@ const rules = {
   flags: [
     flag('new-checkout', true),
     flag('limit', 7),
+    flag('zero', 0),
     flag('theme', { color: 'teal' }),
     flag('beta-dashboard', false, [
       { clauses: [{ attribute: 'country', operator: 'equal', value: 'CA' }], value: true },
@@ -261,12 +262,12 @@ async function main() {
   check('App Router page renders', home.status === 200, `status ${home.status}`);
   check(
     'server component reads the flags, JSON included',
-    home.body.includes('server:checkout=true;limit=7;theme=teal'),
+    home.body.includes('server:checkout=true;limit=7;theme=teal;zero=false'),
     home.body.slice(0, 600)
   );
   check(
     'client component renders the bootstrapped values, ready, during SSR with a client key',
-    home.body.includes('client:checkout=true;limit=7;theme=teal;loading=false'),
+    home.body.includes('client:checkout=true;limit=7;theme=teal;zero=false;loading=false'),
     home.body.slice(0, 600)
   );
 

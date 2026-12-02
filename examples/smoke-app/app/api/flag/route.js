@@ -8,5 +8,5 @@ export async function GET() {
   const flag = await getServerFlag({ ...serverOptions, key: 'new-checkout', defaultValue: false });
   const limit = await getFlagValue({ ...serverOptions, key: 'limit' }, 0);
 
-  return NextResponse.json({ enabled: flag.asBool(), limit });
+  return NextResponse.json({ enabled: flag.isEnabled(), limit });
 }

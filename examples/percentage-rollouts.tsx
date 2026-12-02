@@ -16,7 +16,7 @@ export default async function PercentageRolloutsExample(): Promise<ReactElement>
 
   return (
     <div>
-      {rollout.asBool()
+      {rollout.isEnabled()
         ? 'User is in rollout bucket: render new checkout'
         : 'User is outside rollout bucket: render legacy checkout'}
     </div>

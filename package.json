@@ -100,8 +100,8 @@
     "prepublishOnly": "npm run validate"
   },
   "peerDependencies": {
-    "@zenmanage/react": "^1.0.0",
-    "@zenmanage/sdk": "^3.5.0",
+    "@zenmanage/react": "^2.0.0",
+    "@zenmanage/sdk": "^4.0.0",
     "next": "^13.4.0 || ^14.0.0 || ^15.0.0 || ^16.0.0",
     "react": "^18.2.0 || ^19.0.0"
   },
@@ -116,8 +116,8 @@
     "@typescript-eslint/parser": "^8.72.0",
     "@typescript/native": "npm:typescript@^7.0.2",
     "@vitest/coverage-v8": "^5.0.5",
-    "@zenmanage/react": "^1.0.0",
-    "@zenmanage/sdk": "^3.5.0",
+    "@zenmanage/react": "^2.0.0",
+    "@zenmanage/sdk": "^4.0.0",
     "eslint": "^10.13.0",
     "eslint-config-prettier": "^9.1.0",
     "eslint-plugin-prettier": "^5.2.1",

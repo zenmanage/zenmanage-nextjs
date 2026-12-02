@@ -8,16 +8,37 @@ import {
 } from '@zenmanage/react';
 import { BootstrapContext } from './context';
 
-function sameKind(candidate: FlagValue, fallback: FlagValue): boolean {
-  if (typeof fallback === 'object') {
-    return (
-      typeof candidate === 'object' &&
-      candidate !== null &&
-      Array.isArray(candidate) === Array.isArray(fallback)
-    );
+function isJson(value: FlagValue): boolean {
+  return typeof value === 'object' && value !== null;
+}
+
+// An array where an object is expected, or the reverse. Both come from a JSON flag, so there is
+// no zero value to read; the hook leaves such a value out of the first render.
+function isOtherJsonShape(seed: FlagValue, defaultValue: FlagValue): boolean {
+  return (
+    isJson(seed) && isJson(defaultValue) && Array.isArray(seed) !== Array.isArray(defaultValue)
+  );
+}
+
+/**
+ * Reads a bootstrapped value the way the server helpers and the React hooks read the flag it
+ * came from, so a flag of another type than the default never shows the default (which may be
+ * `true`) before the live value arrives, or for good when it never does.
+ */
+function readSeed(seed: FlagValue, defaultValue: FlagValue): FlagValue {
+  if (typeof defaultValue === 'boolean') {
+    return seed === true;
   }
 
-  return typeof candidate === typeof fallback;
+  if (typeof defaultValue === 'number') {
+    return typeof seed === 'number' ? seed : 0;
+  }
+
+  if (typeof defaultValue === 'string') {
+    return typeof seed === 'string' ? seed : '';
+  }
+
+  return isJson(seed) ? seed : {};
 }
 
 /**
@@ -27,6 +48,9 @@ function sameKind(candidate: FlagValue, fallback: FlagValue): boolean {
  * flash of the default. Once the browser's rules load, the live value takes over. If they
  * never load (a blocked CDN, no network), the server's value stays rather than the page
  * switching to the code default.
+ *
+ * A bootstrapped flag of another type than `defaultValue` reads as it does on the server:
+ * `false`, `''`, `0` or `{}`.
  *
  * Without a bootstrap value for the key it behaves exactly like the React hook.
  */
@@ -40,7 +64,7 @@ export function useFlag<T extends FlagValue>(
   const result = useReactFlag(key, defaultValue);
 
   const seed = bootstrap?.flags[key];
-  if (seed === undefined || !sameKind(seed, defaultValue)) {
+  if (seed === undefined || isOtherJsonShape(seed, defaultValue)) {
     return result;
   }
 
@@ -49,7 +73,7 @@ export function useFlag<T extends FlagValue>(
     return result;
   }
 
-  return { ...result, value: seed as WidenFlagValue<T>, isLoading: false };
+  return { ...result, value: readSeed(seed, defaultValue) as WidenFlagValue<T>, isLoading: false };
 }
 
 export function useVariant(key: string, defaultVariant = 'control'): UseVariantResult {

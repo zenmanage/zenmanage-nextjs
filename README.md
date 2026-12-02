@@ -22,7 +22,7 @@ It builds on two packages you install alongside it:
 npm install @zenmanage/nextjs @zenmanage/react @zenmanage/sdk
 ```
 
-Requires Next.js 13.4 or newer (up to 16), React 18.2 or 19, `@zenmanage/react` 1.0 or newer and `@zenmanage/sdk` 3.5 or newer. Tested against Next.js 13.4, 14, 15 and 16, on both routers.
+Requires Next.js 13.4 or newer (up to 16), React 18.2 or 19, `@zenmanage/react` 2.x and `@zenmanage/sdk` 4.x. Tested against Next.js 13.4, 14, 15 and 16, on both routers.
 
 ## Keys
 
@@ -49,11 +49,36 @@ export default async function DashboardPage() {
     context: Context.single('user', 'user-123', 'Jane'),
   });
 
-  return <main>{flag.asBool() ? <NewDashboard /> : <LegacyDashboard />}</main>;
+  return <main>{flag.isEnabled() ? <NewDashboard /> : <LegacyDashboard />}</main>;
 }
 ```
 
 If Zenmanage can't be reached, you get `defaultValue`, not an error.
+
+## Reading values
+
+Read each flag as its own type. Nothing is converted.
+
+| Read                                 | Matching flag | Flag of another type |
+| ------------------------------------ | ------------- | -------------------- |
+| `flag.isEnabled()`, boolean fallback | its value     | `false`              |
+| `flag.asString()`, string fallback   | its value     | `''`                 |
+| `flag.asNumber()`, number fallback   | its value     | `0`                  |
+| `flag.asJson()`, object fallback     | its value     | `{}`                 |
+
+"Fallback" means the second argument of `getFlagValue`, `useFlag` and `useVariant`. So `useVariant` on a boolean flag returns `''`, not `'true'`, and `getFlagValue(input, true)` on a number flag returns `false`. A flag that doesn't exist still returns your fallback.
+
+On the `Flag` that `getServerFlag` and `evaluateMiddlewareFlag` return, gate on `isEnabled()`. `asBool()` is `true` for every string, number and JSON flag, even one holding `0` or `''`.
+
+### Upgrading from 1.x
+
+Version 2.0 needs `@zenmanage/sdk` 4.x and `@zenmanage/react` 2.x:
+
+```bash
+npm install @zenmanage/nextjs@^2 @zenmanage/react@^2 @zenmanage/sdk@^4
+```
+
+Before you upgrade, check for flags you read as a type other than their own. Replace `asBool()` in your own code with `isEnabled()`.
 
 ## Entry points
 
@@ -81,7 +106,7 @@ All of them take your server key as `environmentToken`, plus the optional `apiEn
 | `createServerClient(options)`   | `Zenmanage`        | Get the shared SDK client. See the note below.                                           |
 | `clearServerClients()`          | `void`             | Drop every shared client and its cache. Useful in tests.                                 |
 
-`getFlagValue` returns `fallback` for a flag that doesn't exist, or when the API can't be reached. A `defaultValue` in the input, or an entry for the key in `defaults`, wins over it.
+`getFlagValue` reads the flag as described in [Reading values](#reading-values). It returns `fallback` for a flag that doesn't exist, or when the API can't be reached. A `defaultValue` in the input, or an entry for the key in `defaults`, wins over it.
 
 ### Caching
 
@@ -240,7 +265,7 @@ Takes everything `FlagsProvider` from `@zenmanage/react` takes (`environmentToke
 
 The browser reports itself to the API as `zenmanage-nextjs/<version>`.
 
-`useFlag` and `useVariant` from `@zenmanage/nextjs/client` take the same arguments as the ones in `@zenmanage/react`. With a bootstrap value for the key they return it, with `isLoading: false`, until the live value arrives. Without one they behave the same as the React hooks.
+`useFlag` and `useVariant` from `@zenmanage/nextjs/client` take the same arguments as the ones in `@zenmanage/react`. With a bootstrap value for the key they return it, with `isLoading: false`, until the live value arrives. A bootstrapped flag of another type than your default reads the way it does on the server (see [Reading values](#reading-values)). Without one they behave the same as the React hooks.
 
 `FlagGate` and `withFlag` come from `@zenmanage/react` and work inside `NextFlagsProvider`, but they don't use the bootstrap. They wait for the browser's own value.
 
@@ -277,7 +302,9 @@ export async function middleware(request: NextRequest) {
     request,
   });
 
-  return beta.asBool() ? NextResponse.rewrite(new URL('/beta', request.url)) : NextResponse.next();
+  return beta.isEnabled()
+    ? NextResponse.rewrite(new URL('/beta', request.url))
+    : NextResponse.next();
 }
 
 export const config = { matcher: ['/dashboard/:path*'] };

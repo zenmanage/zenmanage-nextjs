@@ -20,7 +20,7 @@ export default async function AppRouterServerComponentExample({
     context,
   });
 
-  return flag.asBool() ? <NewDashboard /> : <LegacyDashboard />;
+  return flag.isEnabled() ? <NewDashboard /> : <LegacyDashboard />;
 }
 
 function NewDashboard(): ReactElement {
