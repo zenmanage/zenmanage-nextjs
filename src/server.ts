@@ -130,8 +130,9 @@ export async function preloadServerFlags(input: ServerFlagsInput): Promise<FlagM
  *
  * A boolean `fallback` reads `isEnabled()`: only a boolean flag that is on gives `true`, and
  * every other flag type gives `false`. A string or number `fallback` read from a flag of
- * another type gives `''` or `0`, and an object or array `fallback` read from a flag that
- * isn't JSON gives `{}`. Nothing is converted.
+ * another type gives `''` or `0`, and an object `fallback` read from a flag that isn't JSON
+ * gives `{}`. An array `fallback` always gives an array: `[]` from a flag that holds none.
+ * Nothing is converted.
  *
  * `fallback` is also the default, for a flag that doesn't exist or when the API can't be
  * reached. A `defaultValue` in `input`, or an entry for the key in `input.defaults`, is more
@@ -160,7 +161,15 @@ export async function getFlagValue<T extends FlagValue>(
     return flag.asString() as WidenFlagValue<T>;
   }
 
-  return flag.asJson() as WidenFlagValue<T>;
+  const json = flag.asJson();
+
+  // `asJson()` gives `{}` for a flag without JSON, and a JSON flag may hold an object. Neither
+  // can stand in for an array: the caller is typed to get one and may call `map` on it.
+  if (Array.isArray(fallback) && !Array.isArray(json)) {
+    return [] as unknown as WidenFlagValue<T>;
+  }
+
+  return json as WidenFlagValue<T>;
 }
 
 /**

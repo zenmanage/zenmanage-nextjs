@@ -71,16 +71,38 @@ describe('rendering NextFlagsProvider on the server', () => {
     expect(html).toContain('<p id="d">{}|ready</p>');
   });
 
-  it('leaves out a JSON value of another shape, and a flag that was not bootstrapped', () => {
+  it('reads a bootstrapped value that is no array as empty through an array default', () => {
     const html = renderToString(
       <NextFlagsProvider environmentToken={CLIENT_KEY} bootstrapPayload={payload}>
-        <FlagOutput flagKey="theme" fallback={['x']} id="a" />
-        <FlagOutput flagKey="absent" fallback={true} id="b" />
+        <FlagOutput flagKey="new-checkout" fallback={['x']} id="a" />
+        <FlagOutput flagKey="limit" fallback={['x']} id="b" />
+        <FlagOutput flagKey="variant" fallback={['x']} id="c" />
+        <FlagOutput flagKey="theme" fallback={['x']} id="d" />
+        <FlagOutput flagKey="absent" fallback={['x']} id="e" />
       </NextFlagsProvider>
     );
 
-    expect(html).toContain('<p id="a">[&quot;x&quot;]|loading</p>');
-    expect(html).toContain('<p id="b">true|loading</p>');
+    for (const id of ['a', 'b', 'c', 'd']) {
+      expect(html).toContain(`<p id="${id}">[]|ready</p>`);
+    }
+    expect(html).toContain('<p id="e">[&quot;x&quot;]|loading</p>');
+  });
+
+  it('leaves out an array read through an object default, and a flag that was not bootstrapped', () => {
+    const html = renderToString(
+      <NextFlagsProvider
+        environmentToken={CLIENT_KEY}
+        bootstrapPayload={buildBootstrapPayload({ steps: [1, 2] })}
+      >
+        <FlagOutput flagKey="steps" fallback={{ n: 1 }} id="a" />
+        <FlagOutput flagKey="steps" fallback={[9]} id="b" />
+        <FlagOutput flagKey="absent" fallback={true} id="c" />
+      </NextFlagsProvider>
+    );
+
+    expect(html).toContain('<p id="a">{&quot;n&quot;:1}|loading</p>');
+    expect(html).toContain('<p id="b">[1,2]|ready</p>');
+    expect(html).toContain('<p id="c">true|loading</p>');
   });
 
   it('makes no requests while rendering', () => {

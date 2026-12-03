@@ -17,6 +17,8 @@
 
 A boolean fallback now reads `isEnabled()`: only a boolean flag that is on gives `true`, even when the fallback is `true`. A flag that doesn't exist still returns your fallback.
 
-A value from the bootstrap payload follows the same rules. Before, a flag of another type than the hook's default showed the default until the browser's rules loaded, and kept showing it if they never did. Now it shows `false`, `""`, `0` or `{}` from the first render, matching the server.
+A value from the bootstrap payload follows the same rules. Before, a flag of another type than the hook's default showed the default until the browser's rules loaded, and kept showing it if they never did. Now it shows `false`, `""`, `0`, `{}` or `[]` from the first render, matching the server.
+
+An array fallback now always gives an array from `getFlagValue` and `useFlag`. A flag that holds no array reads as `[]`, where it used to give `{}` or the flag's JSON object.
 
 **Check this before upgrading.** If your own code calls `asBool()` on a flag returned by `getServerFlag` or `evaluateMiddlewareFlag`, change it to `isEnabled()`. With `@zenmanage/sdk` 4.x, `asBool()` is `true` for every string, number and json flag, so a number flag holding `0` switches from off to on. Read every other flag with the accessor that matches its type.

@@ -65,8 +65,11 @@ Read each flag as its own type. Nothing is converted.
 | `flag.asString()`, string fallback   | its value     | `''`                 |
 | `flag.asNumber()`, number fallback   | its value     | `0`                  |
 | `flag.asJson()`, object fallback     | its value     | `{}`                 |
+| array fallback                       | its array     | `[]`                 |
 
 "Fallback" means the second argument of `getFlagValue`, `useFlag` and `useVariant`. So `useVariant` on a boolean flag returns `''`, not `'true'`, and `getFlagValue(input, true)` on a number flag returns `false`. A flag that doesn't exist still returns your fallback.
+
+An array fallback always gives an array, so a JSON flag that holds an object reads as `[]` too.
 
 On the `Flag` that `getServerFlag` and `evaluateMiddlewareFlag` return, gate on `isEnabled()`. `asBool()` is `true` for every string, number and JSON flag, even one holding `0` or `''`.
 

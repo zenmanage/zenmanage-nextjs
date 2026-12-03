@@ -320,6 +320,11 @@ describe('NextFlagsProvider in the browser', () => {
       { name: 'number default, string flag', value: '42', fallback: 7, shown: '0' },
       { name: 'json default, string flag', value: 'teal', fallback: { a: 1 }, shown: '{}' },
       { name: 'json default, null seed', value: null, fallback: { a: 1 }, shown: '{}' },
+      { name: 'array default, boolean flag', value: true, fallback: ['x'], shown: '[]' },
+      { name: 'array default, number flag', value: 7, fallback: ['x'], shown: '[]' },
+      { name: 'array default, string flag', value: 'teal', fallback: ['x'], shown: '[]' },
+      { name: 'array default, json object flag', value: { a: 1 }, fallback: ['x'], shown: '[]' },
+      { name: 'array default, null seed', value: null, fallback: ['x'], shown: '[]' },
     ];
 
     it.each(mistyped.filter((row) => row.value !== null))(
@@ -365,6 +370,28 @@ describe('NextFlagsProvider in the browser', () => {
         expect(out()).toBe(`${shown}|ready`);
       }
     );
+
+    it('keeps the same empty array across renders', () => {
+      installFakeApi([]).goOffline();
+      const seen: string[][] = [];
+      function Probe(): null {
+        seen.push(useFlag<string[]>('limit', ['x']).value);
+        return null;
+      }
+      const payload = buildBootstrapPayload({ limit: 7 });
+      const tree = (): React.ReactElement => (
+        <NextFlagsProvider environmentToken={CLIENT_KEY} bootstrapPayload={payload}>
+          <Probe />
+        </NextFlagsProvider>
+      );
+
+      const { rerender } = render(tree());
+      rerender(tree());
+
+      expect(seen.length).toBeGreaterThan(1);
+      expect(seen[0]).toEqual([]);
+      expect(new Set(seen).size).toBe(1);
+    });
 
     it('reads it the same way without a bootstrap', async () => {
       installFakeApi([flag('zero', 0), flag('on', true)]);

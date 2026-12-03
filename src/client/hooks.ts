@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useContext, useMemo } from 'react';
 import type { FlagValue } from '@zenmanage/sdk';
 import {
   useFlag as useReactFlag,
@@ -12,12 +12,10 @@ function isJson(value: FlagValue): boolean {
   return typeof value === 'object' && value !== null;
 }
 
-// An array where an object is expected, or the reverse. Both come from a JSON flag, so there is
-// no zero value to read; the hook leaves such a value out of the first render.
-function isOtherJsonShape(seed: FlagValue, defaultValue: FlagValue): boolean {
-  return (
-    isJson(seed) && isJson(defaultValue) && Array.isArray(seed) !== Array.isArray(defaultValue)
-  );
+// An array where an object is expected. Both come from a JSON flag, so there is no zero value
+// to read; the hook leaves such a value out of the first render.
+function isArrayForObject(seed: FlagValue, defaultValue: FlagValue): boolean {
+  return Array.isArray(seed) && isJson(defaultValue) && !Array.isArray(defaultValue);
 }
 
 /**
@@ -50,7 +48,7 @@ function readSeed(seed: FlagValue, defaultValue: FlagValue): FlagValue {
  * switching to the code default.
  *
  * A bootstrapped flag of another type than `defaultValue` reads as it does on the server:
- * `false`, `''`, `0` or `{}`.
+ * `false`, `''`, `0`, `{}` or `[]`. An array default always gives an array.
  *
  * Without a bootstrap value for the key it behaves exactly like the React hook.
  */
@@ -64,7 +62,15 @@ export function useFlag<T extends FlagValue>(
   const result = useReactFlag(key, defaultValue);
 
   const seed = bootstrap?.flags[key];
-  if (seed === undefined || isOtherJsonShape(seed, defaultValue)) {
+  const wantsArray = Array.isArray(defaultValue);
+  // Memoized so the `[]` for a seed that is no array stays the same one across renders: a new
+  // one each time would re-run every effect that depends on the value.
+  const arraySeed = useMemo<FlagValue | undefined>(
+    () => (wantsArray ? (Array.isArray(seed) ? seed : []) : undefined),
+    [wantsArray, seed]
+  );
+
+  if (seed === undefined || isArrayForObject(seed, defaultValue)) {
     return result;
   }
 
@@ -73,7 +79,9 @@ export function useFlag<T extends FlagValue>(
     return result;
   }
 
-  return { ...result, value: readSeed(seed, defaultValue) as WidenFlagValue<T>, isLoading: false };
+  const value = arraySeed ?? readSeed(seed, defaultValue);
+
+  return { ...result, value: value as WidenFlagValue<T>, isLoading: false };
 }
 
 export function useVariant(key: string, defaultVariant = 'control'): UseVariantResult {
