@@ -62,7 +62,12 @@ export function useFlag<T extends FlagValue>(
   // value as the code default would corrupt the default-value usage the API records.
   const result = useReactFlag(key, defaultValue);
 
-  const seed = bootstrap?.flags[key];
+  // Own keys only: a flag called `constructor` or `toString` that the payload doesn't hold must
+  // not pick up what every object inherits.
+  const seed =
+    bootstrap && Object.prototype.hasOwnProperty.call(bootstrap.flags, key)
+      ? bootstrap.flags[key]
+      : undefined;
   const wantsArray = Array.isArray(defaultValue);
   // Memoized so it stays the same one across renders: a new one each time would re-run every
   // effect that depends on the value.

@@ -173,6 +173,26 @@ describe('NextFlagsProvider in the browser', () => {
     expect(api.rulesLoads()[0].headers['X-ZEN-CLIENT-AGENT']).toMatch(/^my-agent\//);
   });
 
+  // Every object inherits these names, so a plain lookup in the payload would find a value.
+  it.each(['constructor', 'toString', '__proto__'])(
+    'does not read a flag called %s from a payload that does not hold it',
+    async (key) => {
+      installFakeApi([]);
+
+      render(
+        <NextFlagsProvider
+          environmentToken={CLIENT_KEY}
+          bootstrapPayload={buildBootstrapPayload({ other: true })}
+        >
+          <FlagOutput flagKey={key} fallback={true} />
+        </NextFlagsProvider>
+      );
+
+      expect(out()).toBe('true|loading');
+      await waitFor(() => expect(out()).toBe('true|ready'));
+    }
+  );
+
   describe('context', () => {
     const beta = flag('beta', false, [
       { clauses: [{ attribute: 'plan', operator: 'equal', value: 'pro' }], value: true },
