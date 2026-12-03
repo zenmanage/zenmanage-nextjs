@@ -12,18 +12,13 @@ function isJson(value: FlagValue): boolean {
   return typeof value === 'object' && value !== null;
 }
 
-// An array where an object is expected. Both come from a JSON flag, so there is no zero value
-// to read; the hook leaves such a value out of the first render.
-function isArrayForObject(seed: FlagValue, defaultValue: FlagValue): boolean {
-  return Array.isArray(seed) && isJson(defaultValue) && !Array.isArray(defaultValue);
-}
-
 /**
  * Reads a bootstrapped value the way the server helpers and the React hooks read the flag it
  * came from, so a flag of another type than the default never shows the default (which may be
- * `true`) before the live value arrives, or for good when it never does.
+ * `true`) before the live value arrives, or for good when it never does. `empty` is the `[]`
+ * or `{}` an array or object default reads from a value that can't stand in for it.
  */
-function readSeed(seed: FlagValue, defaultValue: FlagValue): FlagValue {
+function readSeed(seed: FlagValue, defaultValue: FlagValue, empty: FlagValue): FlagValue {
   if (typeof defaultValue === 'boolean') {
     return seed === true;
   }
@@ -36,7 +31,12 @@ function readSeed(seed: FlagValue, defaultValue: FlagValue): FlagValue {
     return typeof seed === 'string' ? seed : '';
   }
 
-  return isJson(seed) ? seed : {};
+  if (Array.isArray(defaultValue)) {
+    return Array.isArray(seed) ? seed : empty;
+  }
+
+  // An array counts: `asJson()` returns whatever a JSON flag holds.
+  return isJson(seed) ? seed : empty;
 }
 
 /**
@@ -48,7 +48,8 @@ function readSeed(seed: FlagValue, defaultValue: FlagValue): FlagValue {
  * switching to the code default.
  *
  * A bootstrapped flag of another type than `defaultValue` reads as it does on the server:
- * `false`, `''`, `0`, `{}` or `[]`. An array default always gives an array.
+ * `false`, `''`, `0`, `{}` or `[]`. An array default always gives an array, and an object
+ * default gives whatever a JSON flag holds, an array included.
  *
  * Without a bootstrap value for the key it behaves exactly like the React hook.
  */
@@ -63,14 +64,11 @@ export function useFlag<T extends FlagValue>(
 
   const seed = bootstrap?.flags[key];
   const wantsArray = Array.isArray(defaultValue);
-  // Memoized so the `[]` for a seed that is no array stays the same one across renders: a new
-  // one each time would re-run every effect that depends on the value.
-  const arraySeed = useMemo<FlagValue | undefined>(
-    () => (wantsArray ? (Array.isArray(seed) ? seed : []) : undefined),
-    [wantsArray, seed]
-  );
+  // Memoized so it stays the same one across renders: a new one each time would re-run every
+  // effect that depends on the value.
+  const empty = useMemo<FlagValue>(() => (wantsArray ? [] : {}), [wantsArray]);
 
-  if (seed === undefined || isArrayForObject(seed, defaultValue)) {
+  if (seed === undefined) {
     return result;
   }
 
@@ -79,7 +77,7 @@ export function useFlag<T extends FlagValue>(
     return result;
   }
 
-  const value = arraySeed ?? readSeed(seed, defaultValue);
+  const value = readSeed(seed, defaultValue, empty);
 
   return { ...result, value: value as WidenFlagValue<T>, isLoading: false };
 }

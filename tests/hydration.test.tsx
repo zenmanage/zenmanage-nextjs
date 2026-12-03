@@ -82,6 +82,28 @@ describe('hydration', () => {
     expect(document.getElementById('b')?.textContent).toBe('[]|ready');
   });
 
+  it('hydrates a JSON array read through an object default', async () => {
+    const api = installFakeApi([flag('f', [1, 2])]);
+    const objectTree = (
+      <NextFlagsProvider
+        environmentToken={CLIENT_KEY}
+        bootstrapPayload={buildBootstrapPayload({ f: [1, 2] })}
+      >
+        <FlagOutput flagKey="f" fallback={{ n: 1 }} id="b" />
+      </NextFlagsProvider>
+    );
+    const html = renderToString(objectTree);
+    expect(html).toContain('<p id="b">[1,2]|ready</p>');
+
+    const errors = await hydrate(html, objectTree);
+
+    expect(errors).toEqual([]);
+    // The usage report goes out as the live value is evaluated.
+    await waitFor(() => expect(api.usageReports().length).toBeGreaterThan(0));
+    await act(async () => undefined);
+    expect(document.getElementById('b')?.textContent).toBe('[1,2]|ready');
+  });
+
   it('matches the server markup when the payload comes from a script tag', async () => {
     installFakeApi([flag('limit', 7)]);
     const scriptTree = (

@@ -105,6 +105,10 @@ describe('server helpers', () => {
         color: 'teal',
       });
       await expect(getFlagValue({ ...base, key: 'list' }, [] as number[])).resolves.toEqual([1, 2]);
+      // A JSON flag reads as whatever it holds through an object fallback, an array included.
+      await expect(getFlagValue({ ...base, key: 'list' }, { color: 'plain' })).resolves.toEqual([
+        1, 2,
+      ]);
     });
 
     it('returns an empty array for an array fallback on a flag that holds no array', async () => {

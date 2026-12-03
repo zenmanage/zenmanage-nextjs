@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { Attribute, Context, DefaultsCollection, Zenmanage } from '@zenmanage/sdk';
+import { Attribute, Context, DefaultsCollection, Zenmanage, type FlagValue } from '@zenmanage/sdk';
 import { version } from '../package.json';
 import { NextFlagsProvider, useFlag, useFlagsContext } from '../src/client';
 import { buildBootstrapPayload, buildBootstrapScript } from '../src/bootstrap';
@@ -320,6 +320,12 @@ describe('NextFlagsProvider in the browser', () => {
       { name: 'number default, string flag', value: '42', fallback: 7, shown: '0' },
       { name: 'json default, string flag', value: 'teal', fallback: { a: 1 }, shown: '{}' },
       { name: 'json default, null seed', value: null, fallback: { a: 1 }, shown: '{}' },
+      {
+        name: 'json object default, json array flag',
+        value: [1, 2],
+        fallback: { a: 1 },
+        shown: '[1,2]',
+      },
       { name: 'array default, boolean flag', value: true, fallback: ['x'], shown: '[]' },
       { name: 'array default, number flag', value: 7, fallback: ['x'], shown: '[]' },
       { name: 'array default, string flag', value: 'teal', fallback: ['x'], shown: '[]' },
@@ -371,11 +377,15 @@ describe('NextFlagsProvider in the browser', () => {
       }
     );
 
-    it('keeps the same empty array across renders', () => {
+    // The default is built on each render, as an inline literal would be.
+    it.each([
+      { name: 'array', fallback: (): FlagValue => ['x'], empty: [] },
+      { name: 'object', fallback: (): FlagValue => ({ a: 1 }), empty: {} },
+    ])('keeps the same empty $name across renders', ({ fallback, empty }) => {
       installFakeApi([]).goOffline();
-      const seen: string[][] = [];
+      const seen: unknown[] = [];
       function Probe(): null {
-        seen.push(useFlag<string[]>('limit', ['x']).value);
+        seen.push(useFlag('limit', fallback()).value);
         return null;
       }
       const payload = buildBootstrapPayload({ limit: 7 });
@@ -389,7 +399,7 @@ describe('NextFlagsProvider in the browser', () => {
       rerender(tree());
 
       expect(seen.length).toBeGreaterThan(1);
-      expect(seen[0]).toEqual([]);
+      expect(seen[0]).toEqual(empty);
       expect(new Set(seen).size).toBe(1);
     });
 

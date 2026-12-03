@@ -88,7 +88,7 @@ describe('rendering NextFlagsProvider on the server', () => {
     expect(html).toContain('<p id="e">[&quot;x&quot;]|loading</p>');
   });
 
-  it('leaves out an array read through an object default, and a flag that was not bootstrapped', () => {
+  it('renders an array read through an object or array default, as the server reads it', () => {
     const html = renderToString(
       <NextFlagsProvider
         environmentToken={CLIENT_KEY}
@@ -100,7 +100,7 @@ describe('rendering NextFlagsProvider on the server', () => {
       </NextFlagsProvider>
     );
 
-    expect(html).toContain('<p id="a">{&quot;n&quot;:1}|loading</p>');
+    expect(html).toContain('<p id="a">[1,2]|ready</p>');
     expect(html).toContain('<p id="b">[1,2]|ready</p>');
     expect(html).toContain('<p id="c">true|loading</p>');
   });
