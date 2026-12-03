@@ -18,7 +18,7 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     },
   });
 
-  if (betaFlag.asBool() && request.nextUrl.pathname === '/dashboard') {
+  if (betaFlag.isEnabled() && request.nextUrl.pathname === '/dashboard') {
     return NextResponse.rewrite(new URL('/beta/dashboard', request.url));
   }
 

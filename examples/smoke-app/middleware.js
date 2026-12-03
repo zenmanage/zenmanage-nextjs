@@ -10,7 +10,7 @@ export async function middleware(request) {
     request,
   });
 
-  if (beta.asBool()) {
+  if (beta.isEnabled()) {
     return NextResponse.rewrite(new URL('/beta', request.url));
   }
 

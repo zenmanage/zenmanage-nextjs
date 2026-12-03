@@ -16,5 +16,5 @@ export default async function DefaultsExample(): Promise<ReactElement> {
     defaults,
   });
 
-  return <div>{flag.asBool() ? 'Show new nav' : 'Show old nav'}</div>;
+  return <div>{flag.isEnabled() ? 'Show new nav' : 'Show old nav'}</div>;
 }

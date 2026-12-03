@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { Attribute, Context, DefaultsCollection, Zenmanage } from '@zenmanage/sdk';
+import { Attribute, Context, DefaultsCollection, Zenmanage, type FlagValue } from '@zenmanage/sdk';
 import { version } from '../package.json';
 import { NextFlagsProvider, useFlag, useFlagsContext } from '../src/client';
 import { buildBootstrapPayload, buildBootstrapScript } from '../src/bootstrap';
@@ -173,6 +173,26 @@ describe('NextFlagsProvider in the browser', () => {
     expect(api.rulesLoads()[0].headers['X-ZEN-CLIENT-AGENT']).toMatch(/^my-agent\//);
   });
 
+  // Every object inherits these names, so a plain lookup in the payload would find a value.
+  it.each(['constructor', 'toString', '__proto__'])(
+    'does not read a flag called %s from a payload that does not hold it',
+    async (key) => {
+      installFakeApi([]);
+
+      render(
+        <NextFlagsProvider
+          environmentToken={CLIENT_KEY}
+          bootstrapPayload={buildBootstrapPayload({ other: true })}
+        >
+          <FlagOutput flagKey={key} fallback={true} />
+        </NextFlagsProvider>
+      );
+
+      expect(out()).toBe('true|loading');
+      await waitFor(() => expect(out()).toBe('true|ready'));
+    }
+  );
+
   describe('context', () => {
     const beta = flag('beta', false, [
       { clauses: [{ attribute: 'plan', operator: 'equal', value: 'pro' }], value: true },
@@ -306,6 +326,130 @@ describe('NextFlagsProvider in the browser', () => {
       await act(async () => undefined);
       expect((await manager!.single('shared')).asString()).toBe('explicit');
       expect((await manager!.single('only')).asString()).toBe('boot');
+    });
+  });
+
+  describe('a flag of another type than the default', () => {
+    const mistyped = [
+      { name: 'boolean default, number flag holding 0', value: 0, fallback: true, shown: 'false' },
+      { name: 'boolean default, number flag holding 1', value: 1, fallback: true, shown: 'false' },
+      { name: 'boolean default, string flag', value: 'true', fallback: true, shown: 'false' },
+      { name: 'boolean default, json flag', value: { a: 1 }, fallback: true, shown: 'false' },
+      { name: 'string default, boolean flag', value: true, fallback: 'control', shown: '' },
+      { name: 'number default, boolean flag', value: true, fallback: 7, shown: '0' },
+      { name: 'number default, string flag', value: '42', fallback: 7, shown: '0' },
+      { name: 'json default, string flag', value: 'teal', fallback: { a: 1 }, shown: '{}' },
+      { name: 'json default, null seed', value: null, fallback: { a: 1 }, shown: '{}' },
+      {
+        name: 'json object default, json array flag',
+        value: [1, 2],
+        fallback: { a: 1 },
+        shown: '[1,2]',
+      },
+      { name: 'array default, boolean flag', value: true, fallback: ['x'], shown: '[]' },
+      { name: 'array default, number flag', value: 7, fallback: ['x'], shown: '[]' },
+      { name: 'array default, string flag', value: 'teal', fallback: ['x'], shown: '[]' },
+      { name: 'array default, json object flag', value: { a: 1 }, fallback: ['x'], shown: '[]' },
+      { name: 'array default, null seed', value: null, fallback: ['x'], shown: '[]' },
+    ];
+
+    it.each(mistyped.filter((row) => row.value !== null))(
+      'reads the same from the bootstrap and from the live rules: $name',
+      async ({ value, fallback, shown }) => {
+        const api = installFakeApi([flag('f', value!)]);
+
+        render(
+          <NextFlagsProvider
+            environmentToken={CLIENT_KEY}
+            bootstrapPayload={buildBootstrapPayload({ f: value! })}
+          >
+            <FlagOutput flagKey="f" fallback={fallback} />
+          </NextFlagsProvider>
+        );
+
+        expect(out()).toBe(`${shown}|ready`);
+        // The usage report goes out as the live value is evaluated.
+        await waitFor(() => expect(api.usageReports().length).toBeGreaterThan(0));
+        await act(async () => undefined);
+        expect(out()).toBe(`${shown}|ready`);
+      }
+    );
+
+    it.each(mistyped)(
+      'does not fall back to the default when the rules never load: $name',
+      async ({ value, fallback, shown }) => {
+        const api = installFakeApi([]);
+        api.goOffline();
+
+        render(
+          <NextFlagsProvider
+            environmentToken={CLIENT_KEY}
+            bootstrapPayload={buildBootstrapPayload({ f: value as never })}
+          >
+            <FlagOutput flagKey="f" fallback={fallback} />
+          </NextFlagsProvider>
+        );
+
+        expect(out()).toBe(`${shown}|ready`);
+        await waitFor(() => expect(api.rulesLoads().length).toBeGreaterThanOrEqual(2));
+        await act(async () => undefined);
+        expect(out()).toBe(`${shown}|ready`);
+      }
+    );
+
+    // The default is built on each render, as an inline literal would be.
+    it.each([
+      { name: 'array', fallback: (): FlagValue => ['x'], empty: [] },
+      { name: 'object', fallback: (): FlagValue => ({ a: 1 }), empty: {} },
+    ])('keeps the same empty $name across renders', ({ fallback, empty }) => {
+      installFakeApi([]).goOffline();
+      const seen: unknown[] = [];
+      function Probe(): null {
+        seen.push(useFlag('limit', fallback()).value);
+        return null;
+      }
+      const payload = buildBootstrapPayload({ limit: 7 });
+      const tree = (): React.ReactElement => (
+        <NextFlagsProvider environmentToken={CLIENT_KEY} bootstrapPayload={payload}>
+          <Probe />
+        </NextFlagsProvider>
+      );
+
+      const { rerender } = render(tree());
+      rerender(tree());
+
+      expect(seen.length).toBeGreaterThan(1);
+      expect(seen[0]).toEqual(empty);
+      expect(new Set(seen).size).toBe(1);
+    });
+
+    it('reads it the same way without a bootstrap', async () => {
+      installFakeApi([flag('zero', 0), flag('on', true)]);
+
+      render(
+        <NextFlagsProvider environmentToken={CLIENT_KEY}>
+          <FlagOutput flagKey="zero" fallback={true} id="zero" />
+          <VariantOutput flagKey="on" />
+        </NextFlagsProvider>
+      );
+
+      await waitFor(() => expect(out('zero')).toBe('false|ready'));
+      await waitFor(() => expect(out('variant')).toBe('|ready'));
+    });
+
+    it('useVariant on a bootstrapped boolean flag is empty, not "true"', () => {
+      installFakeApi([flag('on', true)]);
+
+      render(
+        <NextFlagsProvider
+          environmentToken={CLIENT_KEY}
+          bootstrapPayload={buildBootstrapPayload({ on: true })}
+        >
+          <VariantOutput flagKey="on" />
+        </NextFlagsProvider>
+      );
+
+      expect(out('variant')).toBe('|ready');
     });
   });
 

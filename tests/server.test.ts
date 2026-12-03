@@ -105,6 +105,18 @@ describe('server helpers', () => {
         color: 'teal',
       });
       await expect(getFlagValue({ ...base, key: 'list' }, [] as number[])).resolves.toEqual([1, 2]);
+      // A JSON flag reads as whatever it holds through an object fallback, an array included.
+      await expect(getFlagValue({ ...base, key: 'list' }, { color: 'plain' })).resolves.toEqual([
+        1, 2,
+      ]);
+    });
+
+    it('returns an empty array for an array fallback on a flag that holds no array', async () => {
+      installFakeApi([flag('limit', 7), flag('theme', { color: 'teal' })]);
+
+      await expect(getFlagValue({ ...base, key: 'limit' }, [9])).resolves.toEqual([]);
+      await expect(getFlagValue({ ...base, key: 'theme' }, [9])).resolves.toEqual([]);
+      await expect(getFlagValue({ ...base, key: 'missing' }, [9])).resolves.toEqual([9]);
     });
 
     it('uses the fallback as the default for a flag that does not exist', async () => {
@@ -151,6 +163,39 @@ describe('server helpers', () => {
       await expect(getFlagValue({ ...base, key: 'other', defaults }, 'fallback')).resolves.toBe(
         'fallback'
       );
+    });
+
+    it('reads a boolean fallback as false from a flag of any other type', async () => {
+      installFakeApi([
+        flag('zero', 0),
+        flag('one', 1),
+        flag('word', 'true'),
+        flag('blank', ''),
+        flag('theme', { color: 'teal' }),
+      ]);
+
+      // Both fallbacks: a mistyped flag is off even when the fallback is `true`.
+      for (const key of ['zero', 'one', 'word', 'blank', 'theme']) {
+        await expect(getFlagValue({ ...base, key }, true)).resolves.toBe(false);
+        await expect(getFlagValue({ ...base, key }, false)).resolves.toBe(false);
+      }
+    });
+
+    it('returns the value of a boolean flag whatever the fallback', async () => {
+      installFakeApi([flag('on', true), flag('off', false)]);
+
+      await expect(getFlagValue({ ...base, key: 'on' }, false)).resolves.toBe(true);
+      await expect(getFlagValue({ ...base, key: 'off' }, true)).resolves.toBe(false);
+    });
+
+    it('does not convert a flag to the type of the fallback', async () => {
+      installFakeApi([flag('on', true), flag('limit', 42), flag('digits', '42')]);
+
+      await expect(getFlagValue({ ...base, key: 'on' }, 'control')).resolves.toBe('');
+      await expect(getFlagValue({ ...base, key: 'limit' }, 'control')).resolves.toBe('');
+      await expect(getFlagValue({ ...base, key: 'on' }, 7)).resolves.toBe(0);
+      await expect(getFlagValue({ ...base, key: 'digits' }, 7)).resolves.toBe(0);
+      await expect(getFlagValue({ ...base, key: 'on' }, { color: 'plain' })).resolves.toEqual({});
     });
 
     it('does not let the fallback change a flag that exists', async () => {

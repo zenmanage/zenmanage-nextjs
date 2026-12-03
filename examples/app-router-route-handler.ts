@@ -14,7 +14,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   });
 
   return NextResponse.json({
-    enabled: flag.asBool(),
+    enabled: flag.isEnabled(),
     source: 'app-router-route-handler',
   });
 }

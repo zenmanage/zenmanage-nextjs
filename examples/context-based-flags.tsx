@@ -15,5 +15,5 @@ export default async function ContextBasedFlagsExample(): Promise<ReactElement> 
     context,
   });
 
-  return <section>{flag.asBool() ? <p>Show premium CTA</p> : <p>Hide premium CTA</p>}</section>;
+  return <section>{flag.isEnabled() ? <p>Show premium CTA</p> : <p>Hide premium CTA</p>}</section>;
 }

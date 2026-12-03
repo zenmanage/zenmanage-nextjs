@@ -12,5 +12,5 @@ export default async function CachingExample(): Promise<ReactElement> {
 
   const flag = await manager.single('header-redesign', false);
 
-  return <div>{flag.asBool() ? 'Header redesign ON' : 'Header redesign OFF'}</div>;
+  return <div>{flag.isEnabled() ? 'Header redesign ON' : 'Header redesign OFF'}</div>;
 }

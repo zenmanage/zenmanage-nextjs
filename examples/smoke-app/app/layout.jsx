@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export default async function RootLayout({ children }) {
   const bootstrapPayload = await getBootstrapPayload({
     ...serverOptions,
-    keys: ['new-checkout', 'limit', 'theme'],
+    keys: ['new-checkout', 'limit', 'theme', 'zero'],
   });
 
   return (
