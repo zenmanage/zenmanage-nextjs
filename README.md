@@ -22,7 +22,7 @@ It builds on two packages you install alongside it:
 npm install @zenmanage/nextjs @zenmanage/react @zenmanage/sdk
 ```
 
-Requires Node.js 22 or later, Next.js 13.4 or newer (up to 16), React 18.2 or 19, `@zenmanage/react` 2.x and `@zenmanage/sdk` 4.x. Tested against Next.js 13.4, 14, 15 and 16, on both routers.
+Requires Node.js 22 or later, Next.js 13.4 or newer (up to 16), React 18.2 or 19, `@zenmanage/react` 2.x or 3.x and `@zenmanage/sdk` 4.x or 5.x. Tested against Next.js 13.4, 14, 15 and 16, on both routers.
 
 ## Keys
 
@@ -75,10 +75,10 @@ On the `Flag` that `getServerFlag` and `evaluateMiddlewareFlag` return, gate on 
 
 ### Upgrading from 1.x
 
-Version 2.0 needs Node.js 22 or later, `@zenmanage/sdk` 4.x and `@zenmanage/react` 2.x:
+Version 2.0 needs Node.js 22 or later, `@zenmanage/sdk` 4.x or 5.x and `@zenmanage/react` 2.x or 3.x:
 
 ```bash
-npm install @zenmanage/nextjs@^2 @zenmanage/react@^2 @zenmanage/sdk@^4
+npm install @zenmanage/nextjs@^2 @zenmanage/react@^3 @zenmanage/sdk@^5
 ```
 
 Before you upgrade, check for flags you read as a type other than their own. Replace `asBool()` in your own code with `isEnabled()`.
