@@ -1,6 +1,6 @@
 {
   "name": "@zenmanage/nextjs",
-  "version": "1.0.4",
+  "version": "2.0.0",
   "description": "Next.js integration helpers for Zenmanage feature flags: server evaluation, middleware, and hydration-safe client bootstrap",
   "keywords": [
     "nextjs",
