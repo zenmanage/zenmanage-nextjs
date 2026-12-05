@@ -1,5 +1,11 @@
 # @zenmanage/nextjs
 
+## 2.0.1
+
+### Patch Changes
+
+- Updated the transitive development dependencies `cross-spawn` (7.0.6 to 7.1.2) and `minimatch` (11.0.9 to 11.0.10). This clears one critical and two high `cross-spawn` advisories and one low `minimatch` advisory in the development tree. These updates don't change the code or what you install.
+
 ## 2.0.0
 
 ### Major Changes
