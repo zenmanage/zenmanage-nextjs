@@ -91,9 +91,11 @@ export function clearServerClients(): void {
 export function createServerRuntime(options: ServerFlagsInput): NextFlagsRuntime {
   const client = createServerClient(options);
 
-  // A manager loads its rules once and keeps them, whatever the cache TTL. Handing out the
-  // client's own manager would pin the first rules it saw for the life of the process, so
-  // every call gets a copy that reads the shared cache (and so honors the TTL) instead.
+  // Every call gets its own copy of the client's manager, so one request's context and defaults
+  // never reach another's. The copy shares the client's rules and their expiry, so the rules are
+  // re-read once the cache TTL passes, and with `@zenmanage/sdk` 5.1.0 or later parsed once per
+  // cache lifetime. Earlier versions make each copy read the shared cache and parse the rules
+  // itself, on every call.
   let manager = client.flags().withDefaults(options.defaults ?? new DefaultsCollection());
 
   if (options.context) {

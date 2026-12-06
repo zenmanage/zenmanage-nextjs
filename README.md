@@ -115,7 +115,7 @@ All of them take your server key as `environmentToken`, plus the optional `apiEn
 
 Clients are shared per configuration (token, endpoint, TTL, usage setting and logger) for the life of the server process or Edge isolate. Rules are cached for 60 seconds unless you set `cacheTtl`. After that the next call fetches them again, so a flag change reaches your server within a minute.
 
-Prefer the helpers above to calling `createServerClient(...).flags()` yourself. A `FlagManager` loads its rules once and keeps them, whatever the TTL. The helpers hand you a fresh manager on every call, so the TTL applies.
+Prefer the helpers above to calling `createServerClient(...).flags()` yourself. The helpers hand you a copy of the client's manager on every call, with its own context and defaults. The copy shares the client's rules and follows the cache TTL. With `@zenmanage/sdk` 5.1.0 or later the rules are parsed once per cache lifetime; with earlier versions every call reads the cache and parses them again.
 
 ### Context
 
