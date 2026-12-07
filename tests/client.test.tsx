@@ -606,6 +606,48 @@ describe('NextFlagsProvider in the browser', () => {
       expect(out()).toBe('user-a|ready');
     });
 
+    it('tells two payloads with the same timestamp apart', async () => {
+      installFakeApi([flag('other', 1)]).goOffline();
+      const generatedAt = new Date('2026-01-01T00:00:00Z');
+      const tree = (id: string, value: string): React.ReactElement => (
+        <NextFlagsProvider
+          environmentToken={CLIENT_KEY}
+          context={user(id)}
+          bootstrapPayload={buildBootstrapPayload({ beta: value }, { generatedAt })}
+        >
+          <FlagOutput flagKey="beta" fallback="none" />
+        </NextFlagsProvider>
+      );
+
+      const { rerender } = render(tree('a', 'user-a'));
+      expect(out()).toBe('user-a|ready');
+
+      // The server made user b's payload in the same millisecond as user a's.
+      rerender(tree('b', 'user-b'));
+      expect(out()).toBe('user-b|ready');
+    });
+
+    it('serves the server value of a new client that cannot load, after another one loaded', async () => {
+      const api = installFakeApi([flag('beta', 'live-a')]);
+      const tree = (token: string, value: string): React.ReactElement => (
+        <NextFlagsProvider
+          environmentToken={token}
+          bootstrapPayload={buildBootstrapPayload({ beta: value })}
+        >
+          <FlagOutput flagKey="beta" fallback="none" />
+        </NextFlagsProvider>
+      );
+
+      const { rerender } = render(tree(CLIENT_KEY, 'server-a'));
+      await waitFor(() => expect(out()).toBe('live-a|ready'));
+
+      api.goOffline();
+      rerender(tree('cli_other_client_key', 'server-b'));
+      await waitFor(() => expect(api.rulesLoads().length).toBeGreaterThanOrEqual(2));
+      await act(async () => undefined);
+      expect(out()).toBe('server-b|ready');
+    });
+
     it('applies a payload that arrives later to the context the app has then', async () => {
       installFakeApi([flag('other', 1)]);
       const tree = (

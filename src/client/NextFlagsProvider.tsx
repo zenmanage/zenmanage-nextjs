@@ -48,26 +48,27 @@ function useDocumentPayload(elementId: string, enabled: boolean): BootstrapPaylo
 
 /**
  * The key of the context the payload's values belong to: the one it carries, else the one the
- * app had when the payload arrived. A payload is told apart by when the server made it, so an
- * app that builds a new object on every render doesn't start over each time.
+ * app had when the payload arrived. A payload is told apart by what it holds, not by its object
+ * identity or its timestamp alone, so an app that builds a new copy on every render doesn't
+ * start over each time, and a different payload with the same timestamp does.
  */
 function useSeedContextKey(payload: BootstrapPayload | null, currentKey: string): string | null {
   const payloadKey = useMemo(
     () => (payload?.context ? contextKey(contextFromBootstrapPayload(payload)) : null),
     [payload]
   );
-  const generatedAt = payload?.generatedAt ?? null;
-  const [arrived, setArrived] = useState({ generatedAt, key: currentKey });
+  const identity = payload ? JSON.stringify(payload) : null;
+  const [arrived, setArrived] = useState({ identity, key: currentKey });
 
-  if (arrived.generatedAt !== generatedAt) {
-    setArrived({ generatedAt, key: currentKey });
+  if (arrived.identity !== identity) {
+    setArrived({ identity, key: currentKey });
   }
 
   if (!payload) {
     return null;
   }
 
-  return payloadKey ?? (arrived.generatedAt === generatedAt ? arrived.key : currentKey);
+  return payloadKey ?? (arrived.identity === identity ? arrived.key : currentKey);
 }
 
 export function NextFlagsProvider({

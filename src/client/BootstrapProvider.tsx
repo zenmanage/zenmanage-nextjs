@@ -15,7 +15,9 @@ interface BootstrapProviderProps {
  */
 export function BootstrapProvider({ flags, children }: BootstrapProviderProps): ReactElement {
   const { manager, isReady, revision } = useFlagsContext();
-  const [rulesLoaded, setRulesLoaded] = useState(false);
+  // The manager the rules loaded for: a different client or environment starts over.
+  const [loadedManager, setLoadedManager] = useState<typeof manager | null>(null);
+  const rulesLoaded = loadedManager === manager;
 
   useEffect(() => {
     if (!flags || !isReady) {
@@ -25,10 +27,15 @@ export function BootstrapProvider({ flags, children }: BootstrapProviderProps): 
     let isCurrent = true;
 
     // The SDK serves defaults instead of throwing when rules can't be loaded, so an empty list
-    // is what an unreachable API looks like. Once the rules have arrived they stay arrived: a
-    // later refresh that fails must not bring the server's values back.
+    // is what an unreachable API looks like, and a project whose rules are truly empty can't be
+    // told from it, so neither counts as loaded. Once the rules have arrived they stay arrived:
+    // a later refresh that fails must not bring the server's values back.
     manager.all().then(
-      (loaded) => isCurrent && loaded.length > 0 && setRulesLoaded(true),
+      (loaded) => {
+        if (isCurrent && loaded.length > 0) {
+          setLoadedManager(manager);
+        }
+      },
       () => undefined
     );
 
