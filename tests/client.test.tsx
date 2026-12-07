@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { Attribute, Context, DefaultsCollection, Zenmanage, type FlagValue } from '@zenmanage/sdk';
 import { version } from '../package.json';
+import { FlagGate, useVariant as useReactVariant } from '@zenmanage/react';
 import { NextFlagsProvider, useFlag, useFlagsContext } from '../src/client';
 import { buildBootstrapPayload, buildBootstrapScript } from '../src/bootstrap';
 import { FlagOutput, VariantOutput } from './components';
@@ -304,8 +305,8 @@ describe('NextFlagsProvider in the browser', () => {
   });
 
   describe('defaults', () => {
-    it('passes explicit defaults to the manager, winning over the bootstrap', async () => {
-      installFakeApi([]);
+    it("gives the manager the app's defaults and nothing from the bootstrap", async () => {
+      installFakeApi([flag('other', 1)]);
       let manager: ReturnType<typeof useFlagsContext>['manager'] | undefined;
 
       function Probe(): null {
@@ -325,7 +326,162 @@ describe('NextFlagsProvider in the browser', () => {
 
       await act(async () => undefined);
       expect((await manager!.single('shared')).asString()).toBe('explicit');
-      expect((await manager!.single('only')).asString()).toBe('boot');
+      // The server's answer is not a default: without a default of its own the read is a flag
+      // that doesn't exist, as it is outside the provider.
+      await expect(manager!.single('only')).rejects.toThrow('Flag not found');
+    });
+
+    describe('reads from @zenmanage/react that name no default', () => {
+      const gate = (flagKey: string): React.ReactElement => (
+        <FlagGate flagKey={flagKey} disabledFallback={<p id="gate">off</p>}>
+          <p id="gate">on</p>
+        </FlagGate>
+      );
+
+      it('do not see the server value of a flag the loaded rules lack', async () => {
+        installFakeApi([flag('other', 1)]);
+
+        render(
+          <NextFlagsProvider
+            environmentToken={CLIENT_KEY}
+            bootstrapPayload={buildBootstrapPayload({ gone: true })}
+          >
+            {gate('gone')}
+          </NextFlagsProvider>
+        );
+
+        await waitFor(() => expect(out('gate')).toBe('off'));
+      });
+
+      it("do not give another user the server user's answer", async () => {
+        installFakeApi([flag('other', 1)]);
+        const payload = buildBootstrapPayload({ gone: 'server-user-variant' });
+        function Variant(): React.ReactElement {
+          return <p id="react-variant">{useReactVariant('gone').variant}</p>;
+        }
+        const tree = (userId: string): React.ReactElement => (
+          <NextFlagsProvider
+            environmentToken={CLIENT_KEY}
+            bootstrapPayload={payload}
+            context={Context.single('user', userId)}
+          >
+            <Variant />
+          </NextFlagsProvider>
+        );
+
+        const { rerender } = render(tree('server-user'));
+        await waitFor(() => expect(out('react-variant')).toBe('control'));
+        rerender(tree('someone-else'));
+        await waitFor(() => expect(out('react-variant')).toBe('control'));
+      });
+
+      it('use the defaults the app configured', async () => {
+        installFakeApi([flag('other', 1)]);
+
+        render(
+          <NextFlagsProvider
+            environmentToken={CLIENT_KEY}
+            defaults={DefaultsCollection.fromObject({ gone: true })}
+            bootstrapPayload={buildBootstrapPayload({ gone: false })}
+          >
+            {gate('gone')}
+          </NextFlagsProvider>
+        );
+
+        await waitFor(() => expect(out('gate')).toBe('on'));
+      });
+    });
+
+    describe('useVariant', () => {
+      const provider = (
+        children: React.ReactNode,
+        props: Partial<React.ComponentProps<typeof NextFlagsProvider>> = {}
+      ): React.ReactElement => (
+        <NextFlagsProvider environmentToken={CLIENT_KEY} {...props}>
+          {children}
+        </NextFlagsProvider>
+      );
+      const withEntry = (value: FlagValue): DefaultsCollection =>
+        DefaultsCollection.fromObject({ 'new-nav': value });
+
+      it("uses the provider's entry when it names no default, while loading and after", async () => {
+        installFakeApi([flag('other', 1)]);
+
+        render(provider(<VariantOutput flagKey="new-nav" />, { defaults: withEntry('classic') }));
+
+        expect(out('variant')).toBe('classic|loading');
+        await waitFor(() => expect(out('variant')).toBe('classic|ready'));
+      });
+
+      it('lets a default it names win over the entry', async () => {
+        installFakeApi([flag('other', 1)]);
+
+        render(
+          provider(<VariantOutput flagKey="new-nav" fallback="named" />, {
+            defaults: withEntry('classic'),
+          })
+        );
+
+        expect(out('variant')).toBe('named|loading');
+        await waitFor(() => expect(out('variant')).toBe('named|ready'));
+      });
+
+      it('reads "control" when there is neither a default nor an entry', async () => {
+        installFakeApi([flag('other', 1)]);
+
+        render(provider(<VariantOutput flagKey="missing" />, { defaults: withEntry('x') }));
+
+        expect(out('variant')).toBe('control|loading');
+        await waitFor(() => expect(out('variant')).toBe('control|ready'));
+      });
+
+      it.each([
+        { name: 'a boolean', entry: true },
+        { name: 'a number', entry: 3 },
+      ])('reads an entry that is $name as an empty string', async ({ entry }) => {
+        installFakeApi([flag('other', 1)]);
+
+        render(provider(<VariantOutput flagKey="new-nav" />, { defaults: withEntry(entry) }));
+
+        await waitFor(() => expect(out('variant')).toBe('|ready'));
+      });
+
+      it('serves the live value when the rules hold the flag', async () => {
+        installFakeApi([flag('new-nav', 'live')]);
+
+        render(provider(<VariantOutput flagKey="new-nav" />, { defaults: withEntry('classic') }));
+
+        await waitFor(() => expect(out('variant')).toBe('live|ready'));
+      });
+
+      it('shows the server value before the rules load, whatever the entry says', async () => {
+        installFakeApi([flag('new-nav', 'live')]);
+
+        render(
+          provider(<VariantOutput flagKey="new-nav" />, {
+            defaults: withEntry('classic'),
+            bootstrapPayload: buildBootstrapPayload({ 'new-nav': 'server' }),
+          })
+        );
+
+        expect(out('variant')).toBe('server|ready');
+        await waitFor(() => expect(out('variant')).toBe('live|ready'));
+      });
+
+      it('keeps the server value for a key the loaded rules lack', async () => {
+        installFakeApi([flag('other', 1)]);
+
+        render(
+          provider(<VariantOutput flagKey="new-nav" />, {
+            defaults: withEntry('classic'),
+            bootstrapPayload: buildBootstrapPayload({ 'new-nav': 'server' }),
+          })
+        );
+
+        await waitFor(() => expect(out('variant')).toBe('server|ready'));
+        await act(async () => undefined);
+        expect(out('variant')).toBe('server|ready');
+      });
     });
   });
 

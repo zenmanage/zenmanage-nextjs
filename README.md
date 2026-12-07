@@ -270,6 +270,10 @@ The browser reports itself to the API as `zenmanage-nextjs/<version>`.
 
 `useFlag` and `useVariant` from `@zenmanage/nextjs/client` take the same arguments as the ones in `@zenmanage/react`. With a bootstrap value for the key they return it, with `isLoading: false`, until the live value arrives. A bootstrapped flag of another type than your default reads the way it does on the server (see [Reading values](#reading-values)). Without one they behave the same as the React hooks.
 
+`defaults` goes to `FlagsProvider` as you pass it. The bootstrap payload isn't part of it: those values are the server's answers for the user it rendered for, so they only show before the rules load. After that a key the rules don't hold, or a read for another user, gets your default, not the server's value. That includes a read on `useFlagsContext().manager` that names no default: for a key your `defaults` don't hold it throws `Flag not found` when the rules lack the flag, where it used to return the server's value.
+
+With `@zenmanage/react` 3.1.0 or later, `useVariant(key)` with no default uses the entry for `key` in `defaults`, else `'control'` (an entry that isn't a string reads as `''`). A default you name always wins. `useFlag` always needs a default. `FlagGate` and `withFlag` follow the same rule, without a bootstrap value.
+
 `FlagGate` and `withFlag` come from `@zenmanage/react` and work inside `NextFlagsProvider`, but they don't use the bootstrap. They wait for the browser's own value.
 
 ### Script tag

@@ -1,11 +1,6 @@
 import { useCallback, useMemo, useRef, useSyncExternalStore, type ReactElement } from 'react';
 import { FlagsProvider } from '@zenmanage/react';
-import {
-  contextFromBootstrapPayload,
-  defaultsFromBootstrapPayload,
-  deserializeBootstrapPayload,
-} from '../bootstrap';
-import { mergeDefaults } from '../defaults';
+import { contextFromBootstrapPayload, deserializeBootstrapPayload } from '../bootstrap';
 import {
   DEFAULT_BOOTSTRAP_ELEMENT_ID,
   type BootstrapPayload,
@@ -66,10 +61,10 @@ export function NextFlagsProvider({
     [client, environmentToken, apiEndpoint, cacheTtl, enableUsageReporting]
   );
 
-  const mergedDefaults = useMemo(
-    () => mergeDefaults(defaults, defaultsFromBootstrapPayload(payload)),
-    [defaults, payload]
-  );
+  // `defaults` goes to React as given. The payload holds the server's answers for the user it
+  // rendered for, so as a default it would outlive the rules (a key they don't hold) and reach
+  // other users (a `context` that differs or changes). It only seeds what shows before the
+  // rules load, through `useFlag` and `useVariant` here.
 
   // Without an explicit context the browser evaluates for the user the server evaluated for.
   const resolvedContext = useMemo(
@@ -82,7 +77,7 @@ export function NextFlagsProvider({
       {...providerProps}
       client={resolvedClient}
       context={resolvedContext}
-      defaults={mergedDefaults}
+      defaults={defaults}
     >
       <BootstrapProvider flags={payload?.flags ?? null}>{children}</BootstrapProvider>
     </FlagsProvider>
