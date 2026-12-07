@@ -1,5 +1,23 @@
 # @zenmanage/nextjs
 
+## 2.1.0
+
+### Minor Changes
+
+- `NextFlagsProvider` now gives `FlagsProvider` only the `defaults` you pass it. Before, it also merged in the server's bootstrapped values. Those are the server's answers for the user it rendered for, so with `@zenmanage/react` 3.1.0 a `FlagGate`, `withFlag` or `useVariant` that names no default could show the server's value after the rules had loaded without that flag, or show it to another user. The bootstrap still fills in what shows before the rules load, through `useFlag` and `useVariant` from this package.
+
+  The full behavior of `FlagGate` and `withFlag` comes from `@zenmanage/react` 3.1.0 or newer. Anyone who passes `defaults` can see different results for flags that are missing or can't be loaded.
+
+  A read on `useFlagsContext().manager` that names no default, for a key your `defaults` don't hold, now fails with `Flag not found` when the rules lack the flag. It used to return the server's value.
+
+  `useVariant` now uses the `defaults` you gave `NextFlagsProvider` when you name no default. A default you name always wins. With no default and no entry for the key it reads `'control'`, and an entry that isn't a string reads as `''`. This needs `@zenmanage/react` 3.1.0; with an earlier version `useVariant` behaves as before.
+
+### Patch Changes
+
+- `useFlag` and `useVariant` from `@zenmanage/nextjs/client` no longer keep showing the server's bootstrapped value for a key the browser's rules don't hold. Once the rules have loaded, such a key reads as your default (for `useVariant`, the `defaults` entry, else `'control'`). Before, it kept the server's value, so a `context` that changed to another user showed the previous user's answer.
+
+  The server's value also stops applying when the `context` you pass differs from the one it was evaluated for, or changes later. An empty ruleset still counts as "didn't load", so an unreachable API keeps the server's value rather than flipping the page to the default.
+
 ## 2.0.1
 
 ### Patch Changes
