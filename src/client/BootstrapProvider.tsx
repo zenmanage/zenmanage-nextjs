@@ -9,13 +9,15 @@ interface BootstrapProviderProps {
 }
 
 /**
- * Sits inside `FlagsProvider`. Once the browser has tried to load the rules it records which
- * flags they contain, so `useFlag` can tell "the live value" from "the SDK fell back to the
- * default because nothing loaded".
+ * Sits inside `FlagsProvider`. Once the browser has tried to load the rules it records whether
+ * they arrived, so `useFlag` can tell "the live value" from "the SDK fell back to the default
+ * because nothing loaded".
  */
 export function BootstrapProvider({ flags, children }: BootstrapProviderProps): ReactElement {
   const { manager, isReady, revision } = useFlagsContext();
-  const [live, setLive] = useState<ReadonlySet<string> | null>(null);
+  // The manager the rules loaded for: a different client or environment starts over.
+  const [loadedManager, setLoadedManager] = useState<typeof manager | null>(null);
+  const rulesLoaded = loadedManager === manager;
 
   useEffect(() => {
     if (!flags || !isReady) {
@@ -25,10 +27,16 @@ export function BootstrapProvider({ flags, children }: BootstrapProviderProps): 
     let isCurrent = true;
 
     // The SDK serves defaults instead of throwing when rules can't be loaded, so an empty list
-    // is what an unreachable API looks like.
+    // is what an unreachable API looks like, and a project whose rules are truly empty can't be
+    // told from it, so neither counts as loaded. Once the rules have arrived they stay arrived:
+    // a later refresh that fails must not bring the server's values back.
     manager.all().then(
-      (loaded) => isCurrent && setLive(new Set(loaded.map((flag) => flag.getKey()))),
-      () => isCurrent && setLive(new Set())
+      (loaded) => {
+        if (isCurrent && loaded.length > 0) {
+          setLoadedManager(manager);
+        }
+      },
+      () => undefined
     );
 
     return () => {
@@ -36,7 +44,7 @@ export function BootstrapProvider({ flags, children }: BootstrapProviderProps): 
     };
   }, [flags, isReady, manager, revision]);
 
-  const value = useMemo(() => (flags ? { flags, live } : null), [flags, live]);
+  const value = useMemo(() => (flags ? { flags, rulesLoaded } : null), [flags, rulesLoaded]);
 
   return <BootstrapContext.Provider value={value}>{children}</BootstrapContext.Provider>;
 }

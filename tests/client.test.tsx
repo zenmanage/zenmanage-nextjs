@@ -77,7 +77,7 @@ describe('NextFlagsProvider in the browser', () => {
     await waitFor(() => expect(out()).toBe('false|ready'));
   });
 
-  it('keeps the server value for a flag the browser rules do not contain', async () => {
+  it('reads the default for a flag the loaded browser rules do not contain', async () => {
     installFakeApi([flag('other', 1)]);
 
     render(
@@ -90,8 +90,28 @@ describe('NextFlagsProvider in the browser', () => {
       </NextFlagsProvider>
     );
 
-    await waitFor(() => expect(out('other')).toBe('1|ready'));
+    // The server's value covers the wait for the rules.
     expect(out('beta')).toBe('true|ready');
+    await waitFor(() => expect(out('other')).toBe('1|ready'));
+    await waitFor(() => expect(out('beta')).toBe('false|ready'));
+  });
+
+  it('keeps the server value when the loaded rules are empty', async () => {
+    // An unreachable API looks like an empty ruleset, so an empty list is not "loaded".
+    const api = installFakeApi([]);
+
+    render(
+      <NextFlagsProvider
+        environmentToken={CLIENT_KEY}
+        bootstrapPayload={buildBootstrapPayload({ beta: true })}
+      >
+        <FlagOutput flagKey="beta" fallback={false} />
+      </NextFlagsProvider>
+    );
+
+    await waitFor(() => expect(api.rulesLoads().length).toBeGreaterThanOrEqual(1));
+    await act(async () => undefined);
+    expect(out()).toBe('true|ready');
   });
 
   it('reports the hook default, not the bootstrapped value, as the flag default', async () => {
@@ -468,7 +488,7 @@ describe('NextFlagsProvider in the browser', () => {
         await waitFor(() => expect(out('variant')).toBe('live|ready'));
       });
 
-      it('keeps the server value for a key the loaded rules lack', async () => {
+      it("reads the provider's entry for a key the loaded rules lack", async () => {
         installFakeApi([flag('other', 1)]);
 
         render(
@@ -478,10 +498,174 @@ describe('NextFlagsProvider in the browser', () => {
           })
         );
 
-        await waitFor(() => expect(out('variant')).toBe('server|ready'));
-        await act(async () => undefined);
         expect(out('variant')).toBe('server|ready');
+        await waitFor(() => expect(out('variant')).toBe('classic|ready'));
       });
+
+      it('reads "control" for a key the loaded rules lack and no entry names', async () => {
+        installFakeApi([flag('other', 1)]);
+
+        render(
+          provider(<VariantOutput flagKey="new-nav" />, {
+            bootstrapPayload: buildBootstrapPayload({ 'new-nav': 'server' }),
+          })
+        );
+
+        await waitFor(() => expect(out('variant')).toBe('control|ready'));
+      });
+    });
+  });
+
+  describe('the server value and the context', () => {
+    const pro = flag('beta', false, [
+      { clauses: [{ attribute: 'plan', operator: 'equal', value: 'pro' }], value: true },
+    ]);
+    const user = (id: string): Context => Context.single('user', id);
+
+    it("does not show the payload context's value to a different context", async () => {
+      installFakeApi([pro]);
+
+      render(
+        <NextFlagsProvider
+          environmentToken={CLIENT_KEY}
+          context={user('u-2')}
+          bootstrapPayload={buildBootstrapPayload({ beta: true }, { context: user('u-1') })}
+        >
+          <FlagOutput flagKey="beta" fallback={false} />
+        </NextFlagsProvider>
+      );
+
+      // Never `true|ready`: that is u-1's answer.
+      expect(out()).toBe('false|loading');
+      await waitFor(() => expect(out()).toBe('false|ready'));
+    });
+
+    it('still shows it for the same context, however the attributes were ordered', async () => {
+      installFakeApi([pro]);
+      const server = Context.single('user', 'u-1')
+        .addAttribute(new Attribute('plan', ['pro']))
+        .addAttribute(new Attribute('region', ['eu', 'us']));
+      const browser = Context.single('user', 'u-1')
+        .addAttribute(new Attribute('region', ['us', 'eu']))
+        .addAttribute(new Attribute('plan', ['pro']));
+
+      render(
+        <NextFlagsProvider
+          environmentToken={CLIENT_KEY}
+          context={browser}
+          bootstrapPayload={buildBootstrapPayload({ beta: true }, { context: server })}
+        >
+          <FlagOutput flagKey="beta" fallback={false} />
+        </NextFlagsProvider>
+      );
+
+      expect(out()).toBe('true|ready');
+    });
+
+    it('stops showing it when the context changes to another user', async () => {
+      // The payload names no context, so what it was evaluated for is the one the app had. The
+      // rules never load, so only the context can end the server's value.
+      installFakeApi([flag('other', 1)]).goOffline();
+      const payload = buildBootstrapPayload({ beta: 'user-a' });
+      const tree = (id: string): React.ReactElement => (
+        <NextFlagsProvider
+          environmentToken={CLIENT_KEY}
+          context={user(id)}
+          bootstrapPayload={payload}
+        >
+          <FlagOutput flagKey="beta" fallback="none" />
+        </NextFlagsProvider>
+      );
+
+      const { rerender } = render(tree('a'));
+      expect(out()).toBe('user-a|ready');
+
+      rerender(tree('b'));
+      await waitFor(() => expect(out()).toBe('none|ready'));
+      expect(out()).not.toContain('user-a');
+    });
+
+    it('keeps showing it across renders that pass a new copy of the same payload', async () => {
+      const api = installFakeApi([flag('other', 1)]);
+      api.goOffline();
+      const generatedAt = new Date('2026-01-01T00:00:00Z');
+      const tree = (): React.ReactElement => (
+        <NextFlagsProvider
+          environmentToken={CLIENT_KEY}
+          context={user('a')}
+          bootstrapPayload={buildBootstrapPayload({ beta: 'user-a' }, { generatedAt })}
+        >
+          <FlagOutput flagKey="beta" fallback="none" />
+        </NextFlagsProvider>
+      );
+
+      const { rerender } = render(tree());
+      rerender(tree());
+      rerender(tree());
+
+      expect(out()).toBe('user-a|ready');
+    });
+
+    it('tells two payloads with the same timestamp apart', async () => {
+      installFakeApi([flag('other', 1)]).goOffline();
+      const generatedAt = new Date('2026-01-01T00:00:00Z');
+      const tree = (id: string, value: string): React.ReactElement => (
+        <NextFlagsProvider
+          environmentToken={CLIENT_KEY}
+          context={user(id)}
+          bootstrapPayload={buildBootstrapPayload({ beta: value }, { generatedAt })}
+        >
+          <FlagOutput flagKey="beta" fallback="none" />
+        </NextFlagsProvider>
+      );
+
+      const { rerender } = render(tree('a', 'user-a'));
+      expect(out()).toBe('user-a|ready');
+
+      // The server made user b's payload in the same millisecond as user a's.
+      rerender(tree('b', 'user-b'));
+      expect(out()).toBe('user-b|ready');
+    });
+
+    it('serves the server value of a new client that cannot load, after another one loaded', async () => {
+      const api = installFakeApi([flag('beta', 'live-a')]);
+      const tree = (token: string, value: string): React.ReactElement => (
+        <NextFlagsProvider
+          environmentToken={token}
+          bootstrapPayload={buildBootstrapPayload({ beta: value })}
+        >
+          <FlagOutput flagKey="beta" fallback="none" />
+        </NextFlagsProvider>
+      );
+
+      const { rerender } = render(tree(CLIENT_KEY, 'server-a'));
+      await waitFor(() => expect(out()).toBe('live-a|ready'));
+
+      api.goOffline();
+      rerender(tree('cli_other_client_key', 'server-b'));
+      await waitFor(() => expect(api.rulesLoads().length).toBeGreaterThanOrEqual(2));
+      await act(async () => undefined);
+      expect(out()).toBe('server-b|ready');
+    });
+
+    it('applies a payload that arrives later to the context the app has then', async () => {
+      installFakeApi([flag('other', 1)]);
+      const tree = (
+        payload: ReturnType<typeof buildBootstrapPayload> | null
+      ): React.ReactElement => (
+        <NextFlagsProvider
+          environmentToken={CLIENT_KEY}
+          context={user('a')}
+          bootstrapPayload={payload}
+        >
+          <FlagOutput flagKey="beta" fallback="none" />
+        </NextFlagsProvider>
+      );
+
+      const { rerender } = render(tree(null));
+      rerender(tree(buildBootstrapPayload({ beta: 'user-a' })));
+
+      expect(out()).toBe('user-a|ready');
     });
   });
 

@@ -44,7 +44,7 @@ function readSeed(seed: FlagValue, defaultValue: FlagValue, empty: FlagValue): F
  * Lays the server's value over a live read. `live` is what the React hook returned; `typeDefault`
  * only says which type to read the seed as (a string for `useVariant`), it is never reported as
  * the code default. Returns `null` when there is nothing to lay over it: no bootstrap value for
- * the key, or the browser's own value has arrived.
+ * the key, or the browser's rules have loaded.
  */
 function useSeededValue(
   key: string,
@@ -66,8 +66,10 @@ function useSeededValue(
     return null;
   }
 
-  const hasLiveValue = bootstrap?.live?.has(key) === true;
-  if (hasLiveValue && !live.isLoading) {
+  // Once the browser's rules have loaded they decide: a key they hold has its live value, and a
+  // key they lack reads as the default. The server's answer was for the user it rendered for, so
+  // it must not outlive the rules. Until then (or when they never load) it stays.
+  if (bootstrap?.rulesLoaded && !live.isLoading) {
     return null;
   }
 
@@ -78,9 +80,10 @@ function useSeededValue(
  * Like `useFlag` from `@zenmanage/react`, but it serves the value the server evaluated until
  * the browser has a live evaluation to replace it. Both the server render and the first client
  * render use that value, with `isLoading` false, so the page hydrates without a mismatch or a
- * flash of the default. Once the browser's rules load, the live value takes over. If they
- * never load (a blocked CDN, no network), the server's value stays rather than the page
- * switching to the code default.
+ * flash of the default. Once the browser's rules load, the live value takes over, and a flag the
+ * rules don't hold reads as your default. If they never load (a blocked CDN, no network), the
+ * server's value stays rather than the page switching to the code default. The server's value
+ * also stops applying when the `context` you pass differs from the one it was evaluated for.
  *
  * A bootstrapped flag of another type than `defaultValue` reads as it does on the server:
  * `false`, `''`, `0`, `{}` or `[]`. An array default always gives an array, and an object
