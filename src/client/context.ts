@@ -5,11 +5,12 @@ export interface BootstrapState {
   /** The flag values the server evaluated. */
   flags: Record<string, FlagValue>;
   /**
-   * The keys the browser's own rules contain, or `null` until it has asked. A flag that is
-   * bootstrapped but absent here has no live evaluation behind it (the rules didn't load, or
-   * the flag doesn't exist), so the server's value is the best answer there is.
+   * Whether the browser's own rules have loaded and hold at least one flag. Once they have, a
+   * flag the rules lack has no live value and the hook's default is the answer, not the
+   * server's. An unreachable API looks like an empty ruleset (the SDK serves defaults instead of
+   * throwing), so an empty list counts as "didn't load" and the server's value stays.
    */
-  live: ReadonlySet<string> | null;
+  rulesLoaded: boolean;
 }
 
 /** `null` when the provider wasn't given a bootstrap payload. */

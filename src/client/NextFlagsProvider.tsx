@@ -1,4 +1,11 @@
-import { useCallback, useMemo, useRef, useSyncExternalStore, type ReactElement } from 'react';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactElement,
+} from 'react';
 import { FlagsProvider } from '@zenmanage/react';
 import { contextFromBootstrapPayload, deserializeBootstrapPayload } from '../bootstrap';
 import {
@@ -7,6 +14,7 @@ import {
   type NextFlagsProviderProps,
 } from '../types';
 import { BootstrapProvider } from './BootstrapProvider';
+import { contextKey } from './contextKey';
 import { createProviderClient } from './createClient';
 
 const subscribeToNothing = (): (() => void) => () => undefined;
@@ -38,6 +46,30 @@ function useDocumentPayload(elementId: string, enabled: boolean): BootstrapPaylo
   return useSyncExternalStore(subscribeToNothing, getSnapshot, () => null);
 }
 
+/**
+ * The key of the context the payload's values belong to: the one it carries, else the one the
+ * app had when the payload arrived. A payload is told apart by when the server made it, so an
+ * app that builds a new object on every render doesn't start over each time.
+ */
+function useSeedContextKey(payload: BootstrapPayload | null, currentKey: string): string | null {
+  const payloadKey = useMemo(
+    () => (payload?.context ? contextKey(contextFromBootstrapPayload(payload)) : null),
+    [payload]
+  );
+  const generatedAt = payload?.generatedAt ?? null;
+  const [arrived, setArrived] = useState({ generatedAt, key: currentKey });
+
+  if (arrived.generatedAt !== generatedAt) {
+    setArrived({ generatedAt, key: currentKey });
+  }
+
+  if (!payload) {
+    return null;
+  }
+
+  return payloadKey ?? (arrived.generatedAt === generatedAt ? arrived.key : currentKey);
+}
+
 export function NextFlagsProvider({
   client,
   environmentToken,
@@ -64,13 +96,20 @@ export function NextFlagsProvider({
   // `defaults` goes to React as given. The payload holds the server's answers for the user it
   // rendered for, so as a default it would outlive the rules (a key they don't hold) and reach
   // other users (a `context` that differs or changes). It only seeds what shows before the
-  // rules load, through `useFlag` and `useVariant` here.
+  // rules load, through `useFlag` and `useVariant` here, and only for the context it was
+  // evaluated for.
 
   // Without an explicit context the browser evaluates for the user the server evaluated for.
   const resolvedContext = useMemo(
     () => context ?? contextFromBootstrapPayload(payload),
     [context, payload]
   );
+
+  // The server evaluated for one user. Once the context is another one, or changes later, its
+  // values are not this user's, so they stop applying and the hooks read the browser's rules.
+  const currentContextKey = useMemo(() => contextKey(resolvedContext), [resolvedContext]);
+  const seedContextKey = useSeedContextKey(payload, currentContextKey);
+  const seedFlags = payload && seedContextKey === currentContextKey ? payload.flags : null;
 
   return (
     <FlagsProvider
@@ -79,7 +118,7 @@ export function NextFlagsProvider({
       context={resolvedContext}
       defaults={defaults}
     >
-      <BootstrapProvider flags={payload?.flags ?? null}>{children}</BootstrapProvider>
+      <BootstrapProvider flags={seedFlags}>{children}</BootstrapProvider>
     </FlagsProvider>
   );
 }

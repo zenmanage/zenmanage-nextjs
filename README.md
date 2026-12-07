@@ -141,7 +141,7 @@ The pieces:
 1. `getBootstrapPayload` evaluates flags on the server and returns plain JSON.
 2. You pass that payload to `NextFlagsProvider` as a prop.
 3. `useFlag` from `@zenmanage/nextjs/client` returns the server's value on the server render and on the first client render. Because both see the same value, React hydrates cleanly.
-4. The browser loads its own rules. When they arrive, the live value replaces the server's. If they never arrive (a blocked CDN, no network), the server's value stays. The page doesn't switch to the code default.
+4. The browser loads its own rules. When they arrive, the live value replaces the server's, and a flag the rules don't hold reads as your default. If they never arrive (a blocked CDN, no network, or an empty ruleset, which is what an unreachable API looks like), the server's value stays. The page doesn't switch to the code default.
 
 ### App Router
 
@@ -268,7 +268,7 @@ Takes everything `FlagsProvider` from `@zenmanage/react` takes (`environmentToke
 
 The browser reports itself to the API as `zenmanage-nextjs/<version>`.
 
-`useFlag` and `useVariant` from `@zenmanage/nextjs/client` take the same arguments as the ones in `@zenmanage/react`. With a bootstrap value for the key they return it, with `isLoading: false`, until the live value arrives. A bootstrapped flag of another type than your default reads the way it does on the server (see [Reading values](#reading-values)). Without one they behave the same as the React hooks.
+`useFlag` and `useVariant` from `@zenmanage/nextjs/client` take the same arguments as the ones in `@zenmanage/react`. With a bootstrap value for the key they return it, with `isLoading: false`, until the browser's rules load. After that they return the live value, or your default for a key the rules don't hold. The bootstrap value also stops applying when the `context` you pass differs from the one the server evaluated for (the payload's, or the one the app had when the payload arrived), or changes later. A bootstrapped flag of another type than your default reads the way it does on the server (see [Reading values](#reading-values)). Without one they behave the same as the React hooks.
 
 `defaults` goes to `FlagsProvider` as you pass it. The bootstrap payload isn't part of it: those values are the server's answers for the user it rendered for, so they only show before the rules load. After that a key the rules don't hold, or a read for another user, gets your default, not the server's value. That includes a read on `useFlagsContext().manager` that names no default: for a key your `defaults` don't hold it throws `Flag not found` when the rules lack the flag, where it used to return the server's value.
 
