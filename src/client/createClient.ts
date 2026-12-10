@@ -1,4 +1,4 @@
-import { ConfigBuilder, Zenmanage } from '@zenmanage/sdk';
+import { ConfigBuilder, ConfigurationError, Zenmanage } from '@zenmanage/sdk';
 import { CLIENT_AGENT, PACKAGE_VERSION } from '../identity';
 
 interface ClientOptions {
@@ -30,14 +30,14 @@ export function createProviderClient(options: ClientOptions): Zenmanage {
 
   // A prop on a Client Component is written into the page, so a server key here would leak.
   if (environmentToken.startsWith('srv_')) {
-    throw new Error(
+    throw new ConfigurationError(
       'NextFlagsProvider received a server key (srv_...). Server keys must never reach the browser; use a client key (cli_...).'
     );
   }
 
   if (isServerRender()) {
     if (!environmentToken.startsWith('cli_')) {
-      throw new Error('NextFlagsProvider needs a client key (cli_...).');
+      throw new ConfigurationError('NextFlagsProvider needs a client key (cli_...).');
     }
 
     return new Zenmanage({

@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { Attribute, Context, DefaultsCollection, Zenmanage, type FlagValue } from '@zenmanage/sdk';
+import {
+  Attribute,
+  ConfigurationError,
+  Context,
+  DefaultsCollection,
+  Zenmanage,
+  type FlagValue,
+} from '@zenmanage/sdk';
 import { version } from '../package.json';
 import { FlagGate, useVariant as useReactVariant } from '@zenmanage/react';
 import { NextFlagsProvider, useFlag, useFlagsContext } from '../src/client';
@@ -178,6 +185,19 @@ describe('NextFlagsProvider in the browser', () => {
         </NextFlagsProvider>
       )
     ).toThrow('server key (srv_...)');
+  });
+
+  it('refuses a server key with a ConfigurationError, before any request', () => {
+    const api = installFakeApi();
+
+    expect(() =>
+      render(
+        <NextFlagsProvider environmentToken="srv_secret">
+          <FlagOutput flagKey="a" fallback={false} />
+        </NextFlagsProvider>
+      )
+    ).toThrow(ConfigurationError);
+    expect(api.requests).toHaveLength(0);
   });
 
   it('uses a client it is given', async () => {
