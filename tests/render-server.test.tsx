@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
-import { Zenmanage, ConfigBuilder } from '@zenmanage/sdk';
+import { Zenmanage, ConfigBuilder, ConfigurationError } from '@zenmanage/sdk';
 import { NextFlagsProvider } from '../src/client';
 import { buildBootstrapPayload } from '../src/bootstrap';
 import { FlagOutput, VariantOutput } from './components';
@@ -127,6 +127,16 @@ describe('rendering NextFlagsProvider on the server', () => {
     ).toThrow('server key (srv_...)');
   });
 
+  it('refuses a server key with a ConfigurationError', () => {
+    expect(() =>
+      renderToString(
+        <NextFlagsProvider environmentToken="srv_secret">
+          <FlagOutput flagKey="a" fallback={false} />
+        </NextFlagsProvider>
+      )
+    ).toThrow(ConfigurationError);
+  });
+
   it.each(['mob_mobile_key', 'garbage'])('refuses the key %s', (token) => {
     expect(() =>
       renderToString(
@@ -136,6 +146,19 @@ describe('rendering NextFlagsProvider on the server', () => {
       )
     ).toThrow('needs a client key (cli_...)');
   });
+
+  it.each(['mob_mobile_key', 'garbage'])(
+    'refuses the key %s with a ConfigurationError',
+    (token) => {
+      expect(() =>
+        renderToString(
+          <NextFlagsProvider environmentToken={token}>
+            <FlagOutput flagKey="a" fallback={false} />
+          </NextFlagsProvider>
+        )
+      ).toThrow(ConfigurationError);
+    }
+  );
 
   it('needs a token or a client', () => {
     expect(() =>
