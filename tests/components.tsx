@@ -30,3 +30,18 @@ export function VariantOutput({
   const { variant, isLoading } = useVariant(flagKey, fallback);
   return <p id="variant">{`${variant}|${isLoading ? 'loading' : 'ready'}`}</p>;
 }
+
+/** Renders what the hooks say about a failed load: the message, or `none`. */
+export function HookErrorOutput({
+  flagKey,
+  fallback,
+}: {
+  flagKey: string;
+  fallback: FlagValue;
+}): ReactElement {
+  const flagResult = useFlag(flagKey, fallback);
+  const variantResult = useVariant(flagKey, 'control');
+  return (
+    <p id="hook-error">{`${flagResult.error?.message ?? 'none'}|${variantResult.error?.message ?? 'none'}`}</p>
+  );
+}

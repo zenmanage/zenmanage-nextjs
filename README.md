@@ -276,6 +276,21 @@ With `@zenmanage/react` 3.1.0 or later, `useVariant(key)` with no default uses t
 
 `FlagGate` and `withFlag` come from `@zenmanage/react` and work inside `NextFlagsProvider`, but they don't use the bootstrap. They wait for the browser's own value.
 
+### When the rules can't load
+
+If the browser can't load the rules (the API answers with an error, a blocked CDN, no network), the hooks don't throw. `useFlag` and `useVariant` return your default, or the server's bootstrapped value when you passed a payload. To tell that from an environment with no flags, read `error` from `useFlagsContext()` or pass `onError` to the provider. `error` is set and `onError` is called once for each failed load, and `error` is cleared when a later load succeeds.
+
+```tsx
+<NextFlagsProvider
+  environmentToken={process.env.NEXT_PUBLIC_ZENMANAGE_ENVIRONMENT_TOKEN!}
+  onError={(error) => reportToMonitoring(error)}
+>
+  {children}
+</NextFlagsProvider>
+```
+
+This needs `@zenmanage/react` 3.2.0 or later and `@zenmanage/sdk` 5.2.0 or later. With older versions `error` stays `null` and `onError` isn't called. The server helpers don't report it: they return your default and don't throw.
+
 ### Script tag
 
 If you can't pass props to the provider, render the payload as a JSON `<script>` tag and the provider picks it up:
