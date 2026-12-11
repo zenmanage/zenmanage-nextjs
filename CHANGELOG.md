@@ -1,5 +1,13 @@
 # @zenmanage/nextjs
 
+## 2.2.1
+
+### Patch Changes
+
+- 6b6db77: On a server-rendered page, a rules load that works and holds no flags now ends the server's value: `useFlag` and `useVariant` show your default, as they do for any other flag the rules don't hold. Before, the browser kept the server's value, because an empty list looked the same as a load that failed. A load that fails still keeps the server's value. This needs `@zenmanage/sdk` 5.2.0 or later: with an earlier version an empty list keeps the server's value, as before.
+
+- Updated the development dependencies `next` (16.4.5 to 16.5.1), `vitest` and `@vitest/coverage-v8` (5.1.1 to 5.1.2), `@types/react` (19.3.0 to 19.3.3) and `@changesets/cli` (3.0.3 to 3.1.0), and the `actions/setup-node` action (7.1.0 to 7.2.0) that CI and publishing use. These updates don't change the code or what you install.
+
 ## 2.2.0
 
 ### Minor Changes
