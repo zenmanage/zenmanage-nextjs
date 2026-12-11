@@ -103,9 +103,10 @@ describe('NextFlagsProvider in the browser', () => {
     await waitFor(() => expect(out('beta')).toBe('false|ready'));
   });
 
-  it('keeps the server value when the loaded rules are empty', async () => {
-    // An unreachable API looks like an empty ruleset, so an empty list is not "loaded".
-    const api = installFakeApi([]);
+  it('reads the default when the loaded rules are empty', async () => {
+    // A load that worked on an environment with no flags: the server's value was for rules the
+    // browser doesn't have. An earlier SDK can't say, see seed-after-load.test.tsx.
+    installFakeApi([]);
 
     render(
       <NextFlagsProvider
@@ -116,9 +117,8 @@ describe('NextFlagsProvider in the browser', () => {
       </NextFlagsProvider>
     );
 
-    await waitFor(() => expect(api.rulesLoads().length).toBeGreaterThanOrEqual(1));
-    await act(async () => undefined);
     expect(out()).toBe('true|ready');
+    await waitFor(() => expect(out()).toBe('false|ready'));
   });
 
   it('reports the hook default, not the bootstrapped value, as the flag default', async () => {
