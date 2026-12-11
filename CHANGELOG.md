@@ -1,5 +1,35 @@
 # @zenmanage/nextjs
 
+## 2.2.0
+
+### Minor Changes
+
+- A failed rules load is reported to your app. With `@zenmanage/react` 3.2.0 or later and `@zenmanage/sdk` 5.2.0 or later, `NextFlagsProvider` sets `error` (on `useFlagsContext()` and on the hooks) and calls `onError` once when the browser can't load the rules. Before, `error` stayed `null` and `onError` was never called, so a failed load looked the same as an environment with no flags.
+
+  Nothing else changes when the load fails. `useFlag` and `useVariant` still return your default, or the server's bootstrapped value when you passed a payload, and nothing throws while rendering. With older versions of `@zenmanage/react` or `@zenmanage/sdk` the provider reports nothing, as before.
+
+### Patch Changes
+
+- `NextFlagsProvider` refuses a server key (`srv_...`) with the SDK's `ConfigurationError`, and the server render does the same for a key that isn't a client key (`cli_...`). Before, both threw a plain `Error`, so code that catches `ConfigurationError` to report a wrong key missed them. The messages are the same, and the key is still refused before any request.
+
+## 2.1.0
+
+### Minor Changes
+
+- `NextFlagsProvider` now gives `FlagsProvider` only the `defaults` you pass it. Before, it also merged in the server's bootstrapped values. Those are the server's answers for the user it rendered for, so with `@zenmanage/react` 3.1.0 a `FlagGate`, `withFlag` or `useVariant` that names no default could show the server's value after the rules had loaded without that flag, or show it to another user. The bootstrap still fills in what shows before the rules load, through `useFlag` and `useVariant` from this package.
+
+  The full behavior of `FlagGate` and `withFlag` comes from `@zenmanage/react` 3.1.0 or newer. Anyone who passes `defaults` can see different results for flags that are missing or can't be loaded.
+
+  A read on `useFlagsContext().manager` that names no default, for a key your `defaults` don't hold, now fails with `Flag not found` when the rules lack the flag. It used to return the server's value.
+
+  `useVariant` now uses the `defaults` you gave `NextFlagsProvider` when you name no default. A default you name always wins. With no default and no entry for the key it reads `'control'`, and an entry that isn't a string reads as `''`. This needs `@zenmanage/react` 3.1.0; with an earlier version `useVariant` behaves as before.
+
+### Patch Changes
+
+- `useFlag` and `useVariant` from `@zenmanage/nextjs/client` no longer keep showing the server's bootstrapped value for a key the browser's rules don't hold. Once the rules have loaded, such a key reads as your default (for `useVariant`, the `defaults` entry, else `'control'`). Before, it kept the server's value, so a `context` that changed to another user showed the previous user's answer.
+
+  The server's value also stops applying when the `context` you pass differs from the one it was evaluated for, or changes later. An empty ruleset still counts as "didn't load", so an unreachable API keeps the server's value rather than flipping the page to the default.
+
 ## 2.0.1
 
 ### Patch Changes

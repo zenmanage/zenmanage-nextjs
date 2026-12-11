@@ -115,7 +115,7 @@ All of them take your server key as `environmentToken`, plus the optional `apiEn
 
 Clients are shared per configuration (token, endpoint, TTL, usage setting and logger) for the life of the server process or Edge isolate. Rules are cached for 60 seconds unless you set `cacheTtl`. After that the next call fetches them again, so a flag change reaches your server within a minute.
 
-Prefer the helpers above to calling `createServerClient(...).flags()` yourself. A `FlagManager` loads its rules once and keeps them, whatever the TTL. The helpers hand you a fresh manager on every call, so the TTL applies.
+Prefer the helpers above to calling `createServerClient(...).flags()` yourself. The helpers hand you a copy of the client's manager on every call, with its own context and defaults. The copy shares the client's rules and follows the cache TTL. With `@zenmanage/sdk` 5.1.0 or later the rules are parsed once per cache lifetime; with earlier versions every call reads the cache and parses them again.
 
 ### Context
 
@@ -141,7 +141,7 @@ The pieces:
 1. `getBootstrapPayload` evaluates flags on the server and returns plain JSON.
 2. You pass that payload to `NextFlagsProvider` as a prop.
 3. `useFlag` from `@zenmanage/nextjs/client` returns the server's value on the server render and on the first client render. Because both see the same value, React hydrates cleanly.
-4. The browser loads its own rules. When they arrive, the live value replaces the server's. If they never arrive (a blocked CDN, no network), the server's value stays. The page doesn't switch to the code default.
+4. The browser loads its own rules. When they arrive, the live value replaces the server's, and a flag the rules don't hold reads as your default. This includes rules that load with no flags in them: your default shows then. If they never arrive, or the load fails (a blocked CDN, no network), the server's value stays. The page doesn't switch to the code default. Telling the two apart needs `@zenmanage/sdk` 5.2.0 or later. With an earlier version, rules with no flags also keep the server's value.
 
 ### App Router
 
@@ -268,9 +268,28 @@ Takes everything `FlagsProvider` from `@zenmanage/react` takes (`environmentToke
 
 The browser reports itself to the API as `zenmanage-nextjs/<version>`.
 
-`useFlag` and `useVariant` from `@zenmanage/nextjs/client` take the same arguments as the ones in `@zenmanage/react`. With a bootstrap value for the key they return it, with `isLoading: false`, until the live value arrives. A bootstrapped flag of another type than your default reads the way it does on the server (see [Reading values](#reading-values)). Without one they behave the same as the React hooks.
+`useFlag` and `useVariant` from `@zenmanage/nextjs/client` take the same arguments as the ones in `@zenmanage/react`. With a bootstrap value for the key they return it, with `isLoading: false`, until the browser's rules load. After that they return the live value, or your default for a key the rules don't hold. The bootstrap value also stops applying when the `context` you pass differs from the one the server evaluated for (the payload's, or the one the app had when the payload arrived), or changes later. A bootstrapped flag of another type than your default reads the way it does on the server (see [Reading values](#reading-values)). Without one they behave the same as the React hooks.
+
+`defaults` goes to `FlagsProvider` as you pass it. The bootstrap payload isn't part of it: those values are the server's answers for the user it rendered for, so they only show before the rules load. After that a key the rules don't hold, or a read for another user, gets your default, not the server's value. That includes a read on `useFlagsContext().manager` that names no default: for a key your `defaults` don't hold it throws `Flag not found` when the rules lack the flag, where it used to return the server's value.
+
+With `@zenmanage/react` 3.1.0 or later, `useVariant(key)` with no default uses the entry for `key` in `defaults`, else `'control'` (an entry that isn't a string reads as `''`). A default you name always wins. `useFlag` always needs a default. `FlagGate` and `withFlag` follow the same rule, without a bootstrap value.
 
 `FlagGate` and `withFlag` come from `@zenmanage/react` and work inside `NextFlagsProvider`, but they don't use the bootstrap. They wait for the browser's own value.
+
+### When the rules can't load
+
+If the browser can't load the rules (the API answers with an error, a blocked CDN, no network), the hooks don't throw. `useFlag` and `useVariant` return your default, or the server's bootstrapped value when you passed a payload. To tell that from an environment with no flags, read `error` from `useFlagsContext()` or pass `onError` to the provider. `error` is set and `onError` is called once for each failed load, and `error` is cleared when a later load succeeds.
+
+```tsx
+<NextFlagsProvider
+  environmentToken={process.env.NEXT_PUBLIC_ZENMANAGE_ENVIRONMENT_TOKEN!}
+  onError={(error) => reportToMonitoring(error)}
+>
+  {children}
+</NextFlagsProvider>
+```
+
+This needs `@zenmanage/react` 3.2.0 or later and `@zenmanage/sdk` 5.2.0 or later. With older versions `error` stays `null` and `onError` isn't called. The server helpers don't report it: they return your default and don't throw.
 
 ### Script tag
 
