@@ -2,7 +2,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
-import { Zenmanage, type FlagManager } from '@zenmanage/sdk';
+import { Zenmanage } from '@zenmanage/sdk';
 import { useFlagsContext, type FlagsContextValue } from '@zenmanage/react';
 import reactPackage from '@zenmanage/react/package.json';
 import { NextFlagsProvider } from '../src/client';
@@ -10,6 +10,7 @@ import { buildBootstrapPayload } from '../src/bootstrap';
 import type { BootstrapPayload } from '../src/types';
 import { FlagOutput, HookErrorOutput } from './components';
 import { flag, installFakeApi, type FakeApi } from './fakeApi';
+import { withoutLoadErrorReading } from './oldSdk';
 
 const CLIENT_KEY = 'cli_test_client_key';
 
@@ -71,25 +72,6 @@ function mount(options: MountOptions = {}): Mounted {
   const { rerender } = render(tree());
 
   return { api, onError, context: () => latest, rerender: () => rerender(tree()) };
-}
-
-/** A manager as `@zenmanage/sdk` 5.1.0 and earlier have it: nothing to read a load error from. */
-function withoutLoadErrorReading(manager: FlagManager): FlagManager {
-  return new Proxy(manager, {
-    get(target, property) {
-      if (property === 'getLoadError') {
-        return undefined;
-      }
-
-      const value = Reflect.get(target, property, target);
-      if (property === 'withContext' || property === 'withDefaults') {
-        return (...args: unknown[]) =>
-          withoutLoadErrorReading((value as (...a: unknown[]) => FlagManager).apply(target, args));
-      }
-
-      return typeof value === 'function' ? value.bind(target) : value;
-    },
-  });
 }
 
 describe('NextFlagsProvider when the rules cannot be loaded', () => {

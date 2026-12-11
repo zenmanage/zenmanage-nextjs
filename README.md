@@ -141,7 +141,7 @@ The pieces:
 1. `getBootstrapPayload` evaluates flags on the server and returns plain JSON.
 2. You pass that payload to `NextFlagsProvider` as a prop.
 3. `useFlag` from `@zenmanage/nextjs/client` returns the server's value on the server render and on the first client render. Because both see the same value, React hydrates cleanly.
-4. The browser loads its own rules. When they arrive, the live value replaces the server's, and a flag the rules don't hold reads as your default. If they never arrive (a blocked CDN, no network, or an empty ruleset, which is what an unreachable API looks like), the server's value stays. The page doesn't switch to the code default.
+4. The browser loads its own rules. When they arrive, the live value replaces the server's, and a flag the rules don't hold reads as your default. This includes rules that load with no flags in them: your default shows then. If they never arrive, or the load fails (a blocked CDN, no network), the server's value stays. The page doesn't switch to the code default. Telling the two apart needs `@zenmanage/sdk` 5.2.0 or later. With an earlier version, rules with no flags also keep the server's value.
 
 ### App Router
 
