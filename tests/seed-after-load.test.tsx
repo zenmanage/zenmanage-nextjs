@@ -121,4 +121,32 @@ describe('the server value after the browser loads the rules', () => {
 
     expect(out()).toBe('false|ready');
   });
+
+  it('starts over when the manager changes', async () => {
+    // The rules that loaded belong to the manager they loaded for. A different environment
+    // is a different manager: until its rules load, the server's value is the answer again.
+    const api = installFakeApi([]);
+    const tree = (token: string): ReactElement => (
+      <NextFlagsProvider
+        environmentToken={token}
+        bootstrapPayload={buildBootstrapPayload({ beta: true })}
+      >
+        <FlagOutput flagKey="beta" fallback={false} />
+      </NextFlagsProvider>
+    );
+
+    const { rerender } = render(tree(CLIENT_KEY));
+    await waitFor(() => expect(out()).toBe('false|ready'));
+
+    api.goOffline();
+    const loadsBefore = api.rulesLoads().length;
+    rerender(tree('cli_other_client_key'));
+
+    // The new manager's load fails, and the first manager's rules don't stand in for it.
+    await waitFor(() => expect(api.rulesLoads().length).toBeGreaterThan(loadsBefore));
+    // Give the hooks time to take the failed load, so a wrongly kept "loaded" would show.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 300)));
+
+    expect(out()).toBe('true|ready');
+  });
 });
