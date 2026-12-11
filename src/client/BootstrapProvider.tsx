@@ -1,11 +1,20 @@
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import type { FlagValue } from '@zenmanage/sdk';
+import type { FlagManager, FlagValue } from '@zenmanage/sdk';
 import { useFlagsContext } from '@zenmanage/react';
 import { BootstrapContext } from './context';
 
 interface BootstrapProviderProps {
   flags: Record<string, FlagValue> | null;
   children: ReactNode;
+}
+
+/**
+ * Whether the manager's last load worked. `getLoadError()` came with `@zenmanage/sdk` 5.2.0 and
+ * returns `null` after a load that succeeded, so an empty list from it is an environment with no
+ * flags. An earlier SDK can't say, and there an empty list stays what it always was: not loaded.
+ */
+function loadSucceeded(manager: FlagManager): boolean {
+  return typeof manager.getLoadError === 'function' && manager.getLoadError() === null;
 }
 
 /**
@@ -27,12 +36,13 @@ export function BootstrapProvider({ flags, children }: BootstrapProviderProps): 
     let isCurrent = true;
 
     // The SDK serves defaults instead of throwing when rules can't be loaded, so an empty list
-    // is what an unreachable API looks like, and a project whose rules are truly empty can't be
-    // told from it, so neither counts as loaded. Once the rules have arrived they stay arrived:
-    // a later refresh that fails must not bring the server's values back.
+    // is what an unreachable API looks like. It only counts as loaded when the SDK can say the
+    // load worked (an environment with no flags); otherwise the server's values stay. Once the
+    // rules have arrived they stay arrived: a later refresh that fails must not bring the
+    // server's values back.
     manager.all().then(
       (loaded) => {
-        if (isCurrent && loaded.length > 0) {
+        if (isCurrent && (loaded.length > 0 || loadSucceeded(manager))) {
           setLoadedManager(manager);
         }
       },
