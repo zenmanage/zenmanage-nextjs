@@ -119,7 +119,7 @@
     "@zenmanage/react": "^3.2.0",
     "@zenmanage/sdk": "^4.0.0 || ^5.0.0",
     "eslint": "^10.13.0",
-    "eslint-config-prettier": "^9.1.0",
+    "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-prettier": "^5.2.1",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.13.0",
