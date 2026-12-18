@@ -73,8 +73,14 @@ function flag(key, value, rules = []) {
   };
 }
 
+// The rules list identifiers as digests, as the API publishes them. Salt and digest are the
+// `user-123` example of the format's specification.
+const LISTED_USER = 'user-123';
+const LISTED_DIGEST = '713c00343f48e46d8df004d15f113adefc282f0ee4f911978ac1e5eee565dd63';
+
 const rules = {
   version: '1',
+  identifier_hash: { algorithm: 'sha256', salt: '0123456789abcdef0123456789abcdef' },
   flags: [
     flag('new-checkout', true),
     flag('limit', 7),
@@ -82,6 +88,16 @@ const rules = {
     flag('theme', { color: 'teal' }),
     flag('beta-dashboard', false, [
       { clauses: [{ attribute: 'country', operator: 'equal', value: 'CA' }], value: true },
+      {
+        clauses: [
+          {
+            selector: 'context',
+            comparer: 'in',
+            values: [{ identifier: LISTED_DIGEST, type: 'user' }],
+          },
+        ],
+        value: true,
+      },
     ]),
   ],
 };
@@ -275,8 +291,15 @@ async function main() {
   const api = await get('/api/flag');
   check(
     'route handler evaluates flags',
-    api.status === 200 && api.body === '{"enabled":true,"limit":7}',
+    api.status === 200 && api.body === '{"enabled":true,"limit":7,"beta":false}',
     api.body
+  );
+
+  const listedApi = await get('/api/flag', { 'x-zenmanage-user-id': LISTED_USER });
+  check(
+    'route handler matches a user the rules list by digest',
+    listedApi.body === '{"enabled":true,"limit":7,"beta":true}',
+    listedApi.body
   );
 
   // Pages Router: getServerSideProps passes the payload through props.
@@ -295,6 +318,8 @@ async function main() {
   // Middleware.
   const plain = await get('/dashboard');
   const canadian = await get('/dashboard', { 'x-vercel-ip-country': 'CA' });
+  const listed = await get('/dashboard', { cookie: `zenmanage_user_id=${LISTED_USER}` });
+  const unlisted = await get('/dashboard', { cookie: 'zenmanage_user_id=user-456' });
   check(
     'middleware leaves the page alone when the flag is off',
     plain.body.includes('DASHBOARD PAGE'),
@@ -304,6 +329,11 @@ async function main() {
     'middleware rewrites when the flag targets the visitor',
     canadian.body.includes('BETA PAGE'),
     canadian.body.slice(0, 300)
+  );
+  check(
+    'middleware matches a user the rules list by digest, and no other',
+    listed.body.includes('BETA PAGE') && unlisted.body.includes('DASHBOARD PAGE'),
+    `${listed.body.slice(0, 300)}\n${unlisted.body.slice(0, 300)}`
   );
 
   // Identity: every request the app made carried this package's agent, never the SDK's.
@@ -333,7 +363,7 @@ async function main() {
     /\.(js|html)$/.test(file)
   );
   const leaked = clientFiles.filter((file) => readFileSync(file, 'utf8').includes(SERVER_KEY));
-  const pages = [home, legacy, plain, canadian];
+  const pages = [home, legacy, plain, canadian, listed, unlisted];
   check(
     'the server key appears in no client bundle and no page',
     leaked.length === 0 && pages.every((page) => !page.body.includes(SERVER_KEY)),
