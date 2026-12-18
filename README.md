@@ -22,7 +22,7 @@ It builds on two packages you install alongside it:
 npm install @zenmanage/nextjs @zenmanage/react @zenmanage/sdk
 ```
 
-Requires Node.js 22 or later, Next.js 13.4 or newer (up to 16), React 18.2 or 19, `@zenmanage/react` 2.x or 3.x and `@zenmanage/sdk` 4.x or 5.x. Tested against Next.js 13.4, 14, 15 and 16, on both routers.
+Requires Node.js 22 or later, Next.js 13.4 or newer (up to 16), React 18.2 or 19, `@zenmanage/react` 3.x and `@zenmanage/sdk` 5.3.0 or newer. Tested against Next.js 13.4, 14, 15 and 16, on both routers.
 
 ## Keys
 
@@ -131,6 +131,8 @@ const context = new Context('user', 'Jane Doe', 'user-123', [
 ```
 
 A percentage rollout buckets by the context's identifier, so use a stable one.
+
+The API can list the identifiers that rules and segments target as hashes, so a key can't be used to read a list of your users' emails or IDs. Pass the identifier as it is, and don't hash it yourself: `@zenmanage/sdk` hashes the context's identifier the same way before it compares, so the rules match as they do without hashing. That holds on the server, in middleware and in the browser, and for the context that `getBootstrapPayload` hands to the browser with `includeContext`. It needs `@zenmanage/sdk` 5.3.0 or later, which is why this package requires it. Hashing hides the list, not the people on it: the salt travels with the rules, so someone who already has an email or ID can check it against the file, and guessable identifiers (emails, sequential IDs) can be tested offline. Random IDs hold up; don't treat hashed identifiers as confidential.
 
 ## Bootstrapping Client Components
 

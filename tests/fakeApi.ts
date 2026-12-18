@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { FlagData, JsonValue, RuleCondition } from '@zenmanage/sdk';
+import type { FlagData, IdentifierHash, JsonValue, RuleCondition } from '@zenmanage/sdk';
 
 export const CDN_ORIGIN = 'https://cdn.zenmanage.test';
 export const RULES_URL = `${CDN_ORIGIN}/rules.json`;
@@ -66,7 +66,11 @@ function json(body: unknown): Response {
 }
 
 /** Replaces `fetch` with an in-memory Zenmanage API: rules metadata, the CDN, and usage reports. */
-export function installFakeApi(initialFlags: FlagData[] = []): FakeApi {
+export function installFakeApi(
+  initialFlags: FlagData[] = [],
+  /** Sent with the rules when they list identifiers as digests. */
+  identifierHash?: IdentifierHash
+): FakeApi {
   let flags = initialFlags;
   let offline = false;
   const requests: RecordedRequest[] = [];
@@ -88,7 +92,7 @@ export function installFakeApi(initialFlags: FlagData[] = []): FakeApi {
     }
 
     if (url === RULES_URL) {
-      return json({ version: '1', flags });
+      return json({ version: '1', identifier_hash: identifierHash, flags });
     }
 
     if (url.includes('/usage')) {
