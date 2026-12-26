@@ -1,5 +1,12 @@
 # @zenmanage/nextjs
 
+## 2.3.0
+
+### Minor Changes
+
+- The package matches hashed identifiers. When the API lists the identifiers of context rules and segments as hashes, the server helpers, the middleware and `NextFlagsProvider` still match the identifier you pass, as they do without hashing. Pass the identifier as it is; don't hash it yourself. This needs `@zenmanage/sdk` 5.3.0 or later and `@zenmanage/react` 3.x, so the peer dependencies now require them: update both with this package (`npm install @zenmanage/nextjs@^2.3 @zenmanage/react@^3 @zenmanage/sdk@^5.3`).
+- Updated the development dependencies `eslint-config-prettier` (9.1.2 to 10.2.0), `eslint` (10.15.0 to 10.17.0), `@typescript-eslint/parser` (8.74.0 to 8.75.0), `@types/node` (26.6.5 to 26.6.12) and `globals` (17.14.0 to 17.15.0). These updates don't change the code or what you install.
+
 ## 2.2.1
 
 ### Patch Changes
