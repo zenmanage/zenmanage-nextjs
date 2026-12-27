@@ -1,5 +1,11 @@
 # @zenmanage/nextjs
 
+## 2.3.1
+
+### Patch Changes
+
+- Updated the development dependencies `next` (16.5.1 to 16.5.3), `@zenmanage/react` (3.2.0 to 3.2.1), `jsdom` (31.0.1 to 31.3.0), `@typescript-eslint/parser` (8.75.0 to 8.77.0) and `prettier` (3.10.0 to 3.10.3), and the `changesets/action` action (2.1.2 to 2.2.0) that publishing uses. These updates don't change the code or what you install.
+
 ## 2.3.0
 
 ### Minor Changes
