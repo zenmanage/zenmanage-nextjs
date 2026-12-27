@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import type { FlagManager, FlagValue } from '@zenmanage/sdk';
 import { useFlagsContext } from '@zenmanage/react';
+import { loadedFlags } from '../loaded-flags';
 import { BootstrapContext } from './context';
 
 interface BootstrapProviderProps {
@@ -35,12 +36,13 @@ export function BootstrapProvider({ flags, children }: BootstrapProviderProps): 
 
     let isCurrent = true;
 
-    // The SDK serves defaults instead of throwing when rules can't be loaded, so an empty list
-    // is what an unreachable API looks like. It only counts as loaded when the SDK can say the
-    // load worked (an environment with no flags); otherwise the server's values stay. Once the
-    // rules have arrived they stay arrived: a later refresh that fails must not bring the
-    // server's values back.
-    manager.all().then(
+    // The SDK doesn't throw when rules can't be loaded, so an empty list is what an unreachable
+    // API looks like. It only counts as loaded when the SDK can say the load worked (an
+    // environment with no flags); otherwise the server's values stay. The list never holds the
+    // defaults the SDK serves then, which would look like rules that loaded. Once the rules have
+    // arrived they stay arrived: a later refresh that fails must not bring the server's values
+    // back.
+    loadedFlags(manager).then(
       (loaded) => {
         if (isCurrent && (loaded.length > 0 || loadSucceeded(manager))) {
           setLoadedManager(manager);
