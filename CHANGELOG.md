@@ -1,12 +1,13 @@
 # @zenmanage/nextjs
 
-## [Unreleased]
+## 2.4.0
 
 ### Minor Changes
 
 - This package now needs `@zenmanage/sdk` 5.4.0 or later, so the peer dependency range is `^5.4.0` (it was `^5.3.0`). Update both together. (ZEN-2338)
 - When a `refresh()` fails, hooks keep the values from the rules they already have. Before, they could fall back to your defaults. This comes with `@zenmanage/sdk` 5.4.0. (ZEN-2338)
 - `getServerFlags()` returns your `defaults` when the rules can't be loaded. Before, it returned an empty list. This comes with `@zenmanage/sdk` 5.4.0. (ZEN-2338)
+- Updated the development dependency `@zenmanage/react` (3.2.1 to 3.4.0). With 3.4.0 or later, `isReady` stays `true` when the context or defaults change after a failed `refresh()`. This doesn't change the code of this package.
 
 ## 2.3.2
 
