@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { act, render, waitFor } from '@testing-library/react';
 import { Context, DefaultsCollection } from '@zenmanage/sdk';
 import { useFlagsContext, type FlagsContextValue } from '@zenmanage/react';
+import reactPackage from '@zenmanage/react/package.json';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildBootstrapPayload } from '../src/bootstrap';
 import { NextFlagsProvider, useFlag, useVariant } from '../src/client';
@@ -16,6 +17,10 @@ import { flag, installFakeApi, type FakeApi } from './fakeApi';
 /** The SDK tries a load three times before it counts as failed. */
 const REQUESTS_PER_FAILED_LOAD = 3;
 const WAIT_MS = 30_000;
+
+/** `isReady` comes from `@zenmanage/react`, which keeps it while there are rules from 3.4.0. */
+const [major = 0, minor = 0] = reactPackage.version.split('.').map(Number);
+const reactKeepsReady = major > 3 || (major === 3 && minor >= 4);
 
 let api: FakeApi;
 
@@ -132,5 +137,40 @@ describe('NextFlagsProvider in an outage', () => {
 
     expect(seen().checkout.value).toBe('one-page');
     expect(api.requests).toHaveLength(REQUESTS_PER_FAILED_LOAD);
+  });
+
+  it.skipIf(!reactKeepsReady).each([
+    ['hold flags', [flag('checkout', 'one-page')], 'one-page'],
+    ['hold no flags', [], 'fallback'],
+  ])(
+    'stays ready for a new context or new defaults after a failed refresh(), when the rules %s (needs @zenmanage/react 3.4.0)',
+    async (_, flags, value) => {
+      api.setFlags(flags);
+      const { seen, change } = mount();
+      await waitFor(() => expect(seen().provider.isReady).toBe(true));
+
+      api.goOffline();
+      await act(async () => {
+        await expect(seen().provider.refresh()).rejects.toThrow('fetch failed');
+      });
+      const failure = seen().provider.error;
+
+      for (const next of [{ userId: 'user-2' }, { banner: 'winter' }]) {
+        await change(next);
+        expect(seen().provider.isReady).toBe(true);
+        expect(seen().provider.error).toBe(failure);
+        expect(seen().checkout.value).toBe(value);
+      }
+    }
+  );
+
+  it('stays not ready for a new context when no rules ever loaded', async () => {
+    api.goOffline();
+    const { seen, settled, change } = mount();
+    await settled();
+    expect(seen().provider.isReady).toBe(false);
+
+    await change({ userId: 'user-2' });
+    expect(seen().provider.isReady).toBe(false);
   });
 });

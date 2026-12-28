@@ -291,7 +291,7 @@ If the browser can't load the rules (the API answers with an error, a blocked CD
 </NextFlagsProvider>
 ```
 
-This needs `@zenmanage/react` 3.2.0 or later. With an older version `error` stays `null` and `onError` isn't called. The server helpers don't report it: they return your default and don't throw.
+This needs `@zenmanage/react` 3.2.0 or later. With an older version `error` stays `null` and `onError` isn't called. The server helpers don't report it, and they don't throw. Before any rules have loaded, they return your defaults. Once rules have loaded, they keep returning the values from those rules, also after a failed refresh.
 
 After a failed load, `@zenmanage/sdk` waits 30 seconds (or `cacheTtl`, if that is shorter) before a read asks the API again. A new `context` or new `defaults` on the provider, and another server helper or middleware call, don't start another request during that wait. `refresh()` doesn't wait.
 
