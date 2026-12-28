@@ -1,6 +1,6 @@
 # @zenmanage/nextjs
 
-## [Unreleased]
+## 2.3.2
 
 ### Patch Changes
 
