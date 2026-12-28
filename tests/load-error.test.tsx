@@ -10,13 +10,13 @@ import { buildBootstrapPayload } from '../src/bootstrap';
 import type { BootstrapPayload } from '../src/types';
 import { FlagOutput, HookErrorOutput } from './components';
 import { flag, installFakeApi, type FakeApi } from './fakeApi';
-import { withoutLoadErrorReading } from './oldSdk';
+import { withoutLoadErrorReading } from './noLoadError';
 
 const CLIENT_KEY = 'cli_test_client_key';
 
 const out = (id = 'out'): string => document.getElementById(id)?.textContent ?? '';
 
-/** Load error reporting comes from `@zenmanage/react` 3.2.0 and `@zenmanage/sdk` 5.2.0. */
+/** Load error reporting comes from `@zenmanage/react` 3.2.0. */
 const [major = 0, minor = 0] = reactPackage.version.split('.').map(Number);
 const reactReportsLoadErrors = major > 3 || (major === 3 && minor >= 2);
 
@@ -96,11 +96,10 @@ describe('NextFlagsProvider when the rules cannot be loaded', () => {
     await waitFor(() => expect(context()?.manager.getLoadError()).toBeInstanceOf(Error));
   });
 
-  it('reports nothing when the SDK has no getLoadError, as before', async () => {
-    // An SDK older than 5.2.0 has nothing to read a failed load from, so the provider keeps
-    // serving the default and leaves `error` null and `onError` uncalled. A manager without the
-    // method stands in for it. An older `@zenmanage/react` can't be exercised without installing
-    // it: it never reads the load error whatever the SDK offers.
+  it('reports nothing when the manager has no getLoadError()', async () => {
+    // A mock manager may have nothing to read a failed load from. The provider then serves the
+    // default and leaves `error` null and `onError` uncalled. An older `@zenmanage/react` can't
+    // be exercised without installing it: it never reads the load error whatever the SDK offers.
     const real = new Zenmanage({ environmentToken: CLIENT_KEY });
     const client = { flags: () => withoutLoadErrorReading(real.flags()) } as unknown as Zenmanage;
     const { api, onError, context } = mount({ client });

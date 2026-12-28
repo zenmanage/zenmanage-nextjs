@@ -8,7 +8,7 @@ import { NextFlagsProvider } from '../src/client';
 import { buildBootstrapPayload } from '../src/bootstrap';
 import { FlagOutput, VariantOutput } from './components';
 import { flag, installFakeApi } from './fakeApi';
-import { withoutLoadErrorReading } from './oldSdk';
+import { withoutLoadErrorReading } from './noLoadError';
 
 const CLIENT_KEY = 'cli_test_client_key';
 
@@ -33,8 +33,8 @@ function page(client?: Zenmanage): ReactElement {
   );
 }
 
-/** A client whose managers answer as `@zenmanage/sdk` 5.1.0 and earlier do: no `getLoadError()`. */
-function oldSdkClient(): Zenmanage {
+/** A client whose managers have no `getLoadError()`, as a mock in an app's tests may be. */
+function clientWithoutLoadError(): Zenmanage {
   const real = new Zenmanage({ environmentToken: CLIENT_KEY });
   return { flags: () => withoutLoadErrorReading(real.flags()) } as unknown as Zenmanage;
 }
@@ -68,10 +68,10 @@ describe('the server value after the browser loads the rules', () => {
   });
 
   it('keeps the server value when a manager cannot report a load failure', async () => {
-    // An SDK before 5.2.0: an empty list may be a failed load, so it is not taken as loaded.
+    // Without `getLoadError()` an empty list may be a failed load, so it is not taken as loaded.
     const api = installFakeApi([]);
 
-    render(page(oldSdkClient()));
+    render(page(clientWithoutLoadError()));
 
     await waitFor(() => expect(api.rulesLoads().length).toBeGreaterThanOrEqual(1));
     await act(async () => undefined);
@@ -84,7 +84,7 @@ describe('the server value after the browser loads the rules', () => {
     const api = installFakeApi([]);
     api.goOffline();
 
-    render(page(oldSdkClient()));
+    render(page(clientWithoutLoadError()));
 
     await waitFor(() => expect(api.rulesLoads().length).toBeGreaterThanOrEqual(1));
     await act(async () => undefined);
