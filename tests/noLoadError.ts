@@ -1,6 +1,6 @@
 import type { FlagManager } from '@zenmanage/sdk';
 
-/** A manager as `@zenmanage/sdk` 5.1.0 and earlier have it: nothing to read a load error from. */
+/** A manager without `getLoadError()`, as a mock in an app's tests may be: no load error to read. */
 export function withoutLoadErrorReading(manager: FlagManager): FlagManager {
   return new Proxy(manager, {
     get(target, property) {

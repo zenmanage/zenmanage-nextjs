@@ -22,7 +22,7 @@ It builds on two packages you install alongside it:
 npm install @zenmanage/nextjs @zenmanage/react @zenmanage/sdk
 ```
 
-Requires Node.js 22 or later, Next.js 13.4 or newer (up to 16), React 18.2 or 19, `@zenmanage/react` 3.x and `@zenmanage/sdk` 5.3.0 or newer. Tested against Next.js 13.4, 14, 15 and 16, on both routers.
+Requires Node.js 22 or later, Next.js 13.4 or newer (up to 16), React 18.2 or 19, `@zenmanage/react` 3.x and `@zenmanage/sdk` 5.4.0 or newer. Tested against Next.js 13.4, 14, 15 and 16, on both routers.
 
 ## Keys
 
@@ -115,7 +115,7 @@ All of them take your server key as `environmentToken`, plus the optional `apiEn
 
 Clients are shared per configuration (token, endpoint, TTL, usage setting and logger) for the life of the server process or Edge isolate. Rules are cached for 60 seconds unless you set `cacheTtl`. After that the next call fetches them again, so a flag change reaches your server within a minute.
 
-Prefer the helpers above to calling `createServerClient(...).flags()` yourself. The helpers hand you a copy of the client's manager on every call, with its own context and defaults. The copy shares the client's rules and follows the cache TTL. With `@zenmanage/sdk` 5.1.0 or later the rules are parsed once per cache lifetime; with earlier versions every call reads the cache and parses them again.
+Prefer the helpers above to calling `createServerClient(...).flags()` yourself. The helpers hand you a copy of the client's manager on every call, with its own context and defaults. The copy shares the client's rules and follows the cache TTL. So the rules are fetched and parsed once per cache lifetime, however many calls there are.
 
 ### Context
 
@@ -132,7 +132,7 @@ const context = new Context('user', 'Jane Doe', 'user-123', [
 
 A percentage rollout buckets by the context's identifier, so use a stable one.
 
-The API can list the identifiers that rules and segments target as hashes, so a key can't be used to read a list of your users' emails or IDs. Pass the identifier as it is, and don't hash it yourself: `@zenmanage/sdk` hashes the context's identifier the same way before it compares, so the rules match as they do without hashing. That holds on the server, in middleware and in the browser, and for the context that `getBootstrapPayload` hands to the browser with `includeContext`. It needs `@zenmanage/sdk` 5.3.0 or later, which is why this package requires it. Hashing hides the list, not the people on it: the salt travels with the rules, so someone who already has an email or ID can check it against the file, and guessable identifiers (emails, sequential IDs) can be tested offline. Random IDs hold up; don't treat hashed identifiers as confidential.
+The API can list the identifiers that rules and segments target as hashes, so a key can't be used to read a list of your users' emails or IDs. Pass the identifier as it is, and don't hash it yourself: `@zenmanage/sdk` hashes the context's identifier the same way before it compares, so the rules match as they do without hashing. That holds on the server, in middleware and in the browser, and for the context that `getBootstrapPayload` hands to the browser with `includeContext`. Hashing hides the list, not the people on it: the salt travels with the rules, so someone who already has an email or ID can check it against the file, and guessable identifiers (emails, sequential IDs) can be tested offline. Random IDs hold up; don't treat hashed identifiers as confidential.
 
 ## Bootstrapping Client Components
 
@@ -143,7 +143,7 @@ The pieces:
 1. `getBootstrapPayload` evaluates flags on the server and returns plain JSON.
 2. You pass that payload to `NextFlagsProvider` as a prop.
 3. `useFlag` from `@zenmanage/nextjs/client` returns the server's value on the server render and on the first client render. Because both see the same value, React hydrates cleanly.
-4. The browser loads its own rules. When they arrive, the live value replaces the server's, and a flag the rules don't hold reads as your default. This includes rules that load with no flags in them: your default shows then. If they never arrive, or the load fails (a blocked CDN, no network), the server's value stays. The page doesn't switch to the code default. Telling the two apart needs `@zenmanage/sdk` 5.2.0 or later. With an earlier version, rules with no flags also keep the server's value.
+4. The browser loads its own rules. When they arrive, the live value replaces the server's, and a flag the rules don't hold reads as your default. This includes rules that load with no flags in them: your default shows then. If they never arrive, or the load fails (a blocked CDN, no network), the server's value stays. The page doesn't switch to the code default.
 
 ### App Router
 
@@ -291,7 +291,9 @@ If the browser can't load the rules (the API answers with an error, a blocked CD
 </NextFlagsProvider>
 ```
 
-This needs `@zenmanage/react` 3.2.0 or later and `@zenmanage/sdk` 5.2.0 or later. With older versions `error` stays `null` and `onError` isn't called. The server helpers don't report it: they return your default and don't throw.
+This needs `@zenmanage/react` 3.2.0 or later. With an older version `error` stays `null` and `onError` isn't called. The server helpers don't report it, and they don't throw. Before any rules have loaded, they return your defaults. Once rules have loaded, they keep returning the values from those rules, also after a failed refresh.
+
+After a failed load, `@zenmanage/sdk` waits 30 seconds (or `cacheTtl`, if that is shorter) before a read asks the API again. A new `context` or new `defaults` on the provider, and another server helper or middleware call, don't start another request during that wait. `refresh()` doesn't wait.
 
 ### Script tag
 

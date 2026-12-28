@@ -10,9 +10,9 @@ interface BootstrapProviderProps {
 }
 
 /**
- * Whether the manager's last load worked. `getLoadError()` came with `@zenmanage/sdk` 5.2.0 and
- * returns `null` after a load that succeeded, so an empty list from it is an environment with no
- * flags. An earlier SDK can't say, and there an empty list stays what it always was: not loaded.
+ * Whether the manager's last load worked. `getLoadError()` returns `null` after a load that
+ * succeeded, so an empty list is then an environment with no flags. A mock manager in an app's
+ * tests may have no `getLoadError()`: it can't say, so there an empty list counts as not loaded.
  */
 function loadSucceeded(manager: FlagManager): boolean {
   return typeof manager.getLoadError === 'function' && manager.getLoadError() === null;

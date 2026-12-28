@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { ReactElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
 import { DefaultsCollection, Zenmanage } from '@zenmanage/sdk';
 import { useFlagsContext, type FlagsContextValue } from '@zenmanage/react';
@@ -8,7 +8,6 @@ import { NextFlagsProvider } from '../src/client';
 import { buildBootstrapPayload } from '../src/bootstrap';
 import { FlagOutput, VariantOutput } from './components';
 import { flag, installFakeApi } from './fakeApi';
-import { serveDefaultsFromAll } from './fixedSdk';
 
 /**
  * When the rules can't be loaded, the SDK's `all()` lists the provider's `defaults`. That list
@@ -62,8 +61,6 @@ async function failed({ context }: Mounted): Promise<void> {
 }
 
 describe('a server value when the SDK answers a failed load with defaults', () => {
-  beforeEach(serveDefaultsFromAll);
-
   it.each([
     ['with preload', true],
     ['with preload off', false],

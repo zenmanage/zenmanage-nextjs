@@ -93,10 +93,10 @@ export function createServerRuntime(options: ServerFlagsInput): NextFlagsRuntime
   const client = createServerClient(options);
 
   // Every call gets its own copy of the client's manager, so one request's context and defaults
-  // never reach another's. The copy shares the client's rules and their expiry, so the rules are
-  // re-read once the cache TTL passes, and with `@zenmanage/sdk` 5.1.0 or later parsed once per
-  // cache lifetime. Earlier versions make each copy read the shared cache and parse the rules
-  // itself, on every call.
+  // never reach another's. The copy shares the client's rules. They are loaded and parsed
+  // once, kept for `cacheTtl`, and loaded again by the first read after that, whichever copy makes
+  // it. The copies also share the wait after a failed load, so in an outage a new copy per call
+  // doesn't mean a new request per call.
   let manager = client.flags().withDefaults(options.defaults ?? new DefaultsCollection());
 
   if (options.context) {
@@ -117,7 +117,7 @@ export async function getServerFlag(input: ServerFlagInput): Promise<Flag> {
 
 /**
  * Evaluates every flag. When the rules can't be loaded, the list holds what `manager.all()` in
- * `@zenmanage/sdk` answers then: your `defaults`, or nothing with version 5.3.2 or earlier.
+ * `@zenmanage/sdk` answers then: your `defaults`.
  */
 export async function getServerFlags(input: ServerFlagsInput): Promise<Flag[]> {
   const manager = createServerManager(input);
