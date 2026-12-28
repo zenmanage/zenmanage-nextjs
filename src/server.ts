@@ -9,6 +9,7 @@ import {
 } from '@zenmanage/sdk';
 import { buildBootstrapPayload } from './bootstrap';
 import { CLIENT_AGENT, PACKAGE_VERSION } from './identity';
+import { loadedFlags } from './loaded-flags';
 import {
   DEFAULT_SERVER_CACHE_TTL,
   type BootstrapPayload,
@@ -114,6 +115,10 @@ export async function getServerFlag(input: ServerFlagInput): Promise<Flag> {
   return manager.single(input.key, input.defaultValue);
 }
 
+/**
+ * Evaluates every flag. When the rules can't be loaded, the list holds what `manager.all()` in
+ * `@zenmanage/sdk` answers then: your `defaults`, or nothing with version 5.3.2 or earlier.
+ */
 export async function getServerFlags(input: ServerFlagsInput): Promise<Flag[]> {
   const manager = createServerManager(input);
   return manager.all();
@@ -176,10 +181,11 @@ export async function getFlagValue<T extends FlagValue>(
 
 /**
  * Evaluates flags on the server and packages them for `NextFlagsProvider`. Pass `keys` to
- * send only the flags client components read.
+ * send only the flags client components read. The payload holds only flags from the rules, never
+ * your `defaults`, so it is empty when no rules could be loaded.
  */
 export async function getBootstrapPayload(input: ServerBootstrapInput): Promise<BootstrapPayload> {
-  const flags = await getServerFlags(input);
+  const flags = await loadedFlags(createServerManager(input));
   const wanted = input.keys ? new Set(input.keys) : null;
 
   return buildBootstrapPayload(

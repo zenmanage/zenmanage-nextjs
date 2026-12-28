@@ -298,9 +298,9 @@ This needs `@zenmanage/react` 3.2.0 or later and `@zenmanage/sdk` 5.2.0 or later
 If you can't pass props to the provider, render the payload as a JSON `<script>` tag and the provider picks it up:
 
 ```tsx
-import { buildBootstrapPayload, buildBootstrapScript } from '@zenmanage/nextjs';
+import { buildBootstrapScript, getBootstrapPayload } from '@zenmanage/nextjs';
 
-const payload = buildBootstrapPayload(await getServerFlags({ environmentToken, context }));
+const payload = await getBootstrapPayload({ environmentToken, context });
 const html = buildBootstrapScript(payload); // <script id="__ZENMANAGE_BOOTSTRAP__" type="application/json">…</script>
 ```
 

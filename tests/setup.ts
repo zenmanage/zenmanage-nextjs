@@ -2,6 +2,7 @@ import { afterEach, vi } from 'vitest';
 import { clearServerClients } from '../src/server';
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
   clearServerClients();
